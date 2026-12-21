@@ -1,123 +1,60 @@
 <div align="center">
-  <img src="Leitostrap.png" alt="Leitostrap Logo" width="120">
-  <h1>Leitostrap Injector</h1>
-  <p><i>The most advanced Roblox FastFlags injector — built in C# with live memory injection, 95+ themes, and full customization. Open-Source.</i></p>
+  <img src="Leitostrap.png" alt="Leitostrap V8.0.0" width="120">
+  <h1>Leitostrap V8.0.0</h1>
+  <p><i>Next-generation Roblox FastFlags bootstrapper &amp; customization suite — single-executable C# + WebView2 runtime, live Discord Rich Presence, global Top 100 leaderboard, 42 static &amp; animated themes, and Minecraft-style HUD overlay.</i></p>
 
-  <a href="https://leitostrap.netlify.app/">Website</a> · 
-  <a href="https://github.com/Leitostrap/Leitostrap-Injector/releases/latest">Latest Release</a> · 
-  <a href="https://discord.gg/Ga2nGGPgJk">Discord</a> · 
-  <a href="https://github.com/Leitostrap/Leitostrap-Injector">Source Code</a>
+  <a href="https://leitostrap.netlify.app/">Website</a> ·
+  <a href="https://github.com/Leitostrap-Corporation/Injector/releases/latest">Latest Release</a> ·
+  <a href="https://discord.gg/tdJ3qemESs">Discord</a> ·
+  <a href="https://github.com/Leitostrap-Corporation/Injector">Source Code</a>
 
   <br><br>
 
-  <img src="https://img.shields.io/github/v/release/Leitostrap/Leitostrap-Injector?style=flat-square&label=release&color=7289da" alt="Release">
-  <img src="https://img.shields.io/badge/Discord-2.9k%20online-7289da?style=flat-square&logo=discord&logoColor=white" alt="Discord">
-  <img src="https://img.shields.io/github/stars/Leitostrap/Leitostrap-Injector?style=flat-square&label=Stars&color=7289da" alt="Stars">
-
-  <br>
-
-  <i>Leave a star if you like the project! ⭐</i>
+  <img src="https://img.shields.io/github/v/release/Leitostrap-Corporation/Injector?style=flat-square&label=Release&color=ef4444" alt="Release">
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-5865f2?style=flat-square" alt="Platform">
+  <img src="https://img.shields.io/github/stars/Leitostrap-Corporation/Injector?style=flat-square&label=Stars&color=ef4444" alt="Stars">
 </div>
 
 ---
 
-![Leitostrap Preview](leitostrapinjectorpreview.png)
+## What's New in V8.0.0
+
+### Single-Executable Auto-Updater & Version Lock
+- **Standalone `Leitostrap.exe`** — Embedded web assets and runtime packaging for one-click launch.
+- **GitHub Releases Auto-Update** — Automatically checks `Leitostrap-Corporation/Injector` and updates directly in place.
+- **Outdated Version Lock** — Ensures outdated builds cannot bypass required updates.
+- **Automatic Windows Defender Exclusions** — Configures clean exclusions for `%LocalAppData%\Leitostrap` and `%LocalAppData%\Roblox` on first install.
+
+### Global Supabase Sync, Events & Top 100 Leaderboard
+- **Global Top 100 Leaderboard** — Live global rankings across **Usage Time**, **FFlags Imported**, and **Candies** (`Today`, `Weekly`, `Monthly`, `Lifetime`).
+- **Cloud Account Persistence** — Discord OAuth2 sign-in persists usage hours, unlocked frames, name effects, Advent rewards, and 24h UTC missions globally via Supabase.
+- **Christmas Event** — 25-day Advent Calendar, 24h synchronized global missions, and **Candy Roulette** with animated SVG Avatar Frames and Name Styles.
+
+### Live Offsets, Roblox Game Tracker & Mods
+- **Offsets Database (`FFlags.hpp`)** — Fetches live offsets & client version to automatically show `Supported` or `Unsupported` status, paired with a one-click **Install Latest** button.
+- **Continue Game Tracker** — Detects recent Roblox sessions, server status, and thumbnails with one-click Rejoin & Details.
+- **FFlag Table Editor & Community Hub** — Clean tabular FFlag editor (`Name`, `Value`, `Type`) plus Popular, Community, and 46 Default game-ready FFlag presets.
+- **Mods Suite (`Custom Sky`, `Custom Avatar`, `Custom Ambient`, `Overlay HUD`)** — Includes a transparent, click-through topmost **Overlay HUD** with live **Keystrokes + Mouse CPS**, **Roblox FPS & Ping**, and **Spotify Now Playing** (press `RightShift` to unlock & drag anywhere).
+
+### Themes, Discord Rich Presence & Full Localization
+- **42 Themes** — 22 Static palettes + 20 GPU/Canvas Animated themes including **Christmas Snow**, plus custom PNG/GIF/URL backgrounds.
+- **Discord Rich Presence** — Live IPC status showing your active section or currently playing Roblox game + thumbnail, FFlag count, and Roblox version — localized automatically.
+- **Multi-Language Support** — Full UI + Discord RPC translation with in-app language switching in `Settings → Behavior`.
 
 ---
 
-## Features
+## How to Install & Use
 
-### Injection Engine
-- **4 Injection Methods** — Combined Cache+Memory, Cache Method, Memory Offsets (Theo's database), and Memory Offsetless (pattern scan)
-- **Safe Memory Write** — Uses NtWriteVirtualMemory via ntdll.dll. No VirtualProtectEx, no NtFlushInstructionCache (avoids Hyperion/Byfron detection)
-- **Auto Apply** — Automatically injects FFlags when Roblox is detected. Toggle ON/OFF from Settings
-- **Smart Mode** — Intelligent auto-injection that detects the right moment to inject flags
-- **Re-apply** — Configurable interval (ms) to re-inject flags. Shows toast notification on each re-apply
-- **Roblox Clients** — Live monitoring of all Roblox instances. Shows avatar, username, PID, game, uptime. Kill and inject per instance
-- **Cache Method** — Modifies Roblox client settings via proxy/cache files
-- **Memory Offsets** — Uses offset database for direct memory writes
-- **Memory Offsetless** — FNV-1a hashmap scan, no offset database needed
-- **Live Offsets** — Auto-downloads fresh offsets from offsets.imtheo.lol. Always up-to-date
-- **HWID Spoofer** — Built-in hardware ID spoofer in Settings
-
-### FFlag Editor
-- Full editor with tabs (F1, F2, F3...), search/filter, import/export
-- Bulk delete selected or all flags with dedicated icons
-- JSON import/export for sharing configurations
-- Offsets database browser and profile manager
-- Disk-persisted Explorer (Library, FFlags, Auto Apply folders in AppData)
-- Community FFlags — Pre-built community flag configurations
-
-### Themes Engine
-- **60 Static Themes** — Pure black/white color schemes with unique accent colors
-- **35 Animated Themes** — Each with its own unique canvas animation (Matrix Rain, Aurora, Lava, Nebula, Snowfall, Vortex, Fireflies, Glitch, and more)
-- **Custom Background** — Upload any PNG, JPG, or GIF as background (stored as Base64)
-- **Full Propagation** — Theme applies across all UI elements
-
-### Extras & Tools
-- **Discord Rich Presence** — Live section tracking, active flag count, Discord & GitHub links
-- **Hide UI / Overlay Mode** — Configurable hotkey (default: Insert) to hide/show window
-- **UI Sounds** — Click and success audio feedback (toggleable)
-- **20 Languages** — Full localization for English, Spanish, French, German, Portuguese, Italian, Japanese, Korean, Arabic, Russian, Turkish, Polish, Dutch, Swedish, Thai, Indonesian, Ukrainian, Vietnamese, Chinese (Simplified & Traditional)
-- **Default Profiles** — Pre-built profiles across multiple categories
-- **Versions Manager** — Detects all installed launchers with logos. Launch/Install buttons
-- **Console** — Full activity log with injection events, errors, and status updates
-- **Proxy Support** — Built-in proxy with certificate management
-
----
-
-## Why False Positives?
-
-Leitostrap uses Windows Native API (`ntdll.dll`) to read and write process memory. These are the same APIs used by legitimate tools like Cheat Engine, x64dbg, and Process Hacker.
-
-**Why it gets flagged:**
-1. **Memory manipulation APIs** — `NtReadVirtualMemory` and `NtWriteVirtualMemory` are also used by malware
-2. **Unsigned executable** — Without code signing, SmartScreen and antivirus heuristics may flag it
-
-**There is NO malware, NO backdoor, NO data collection.** This is a 100% false positive common to all memory-editing software.
-
-**Fix:** Add `Leitostrap.exe` to your antivirus exclusions.
-
----
-
-## How to Use
-
-1. Download the latest release from [Releases](https://github.com/Leitostrap/Leitostrap-Injector/releases/latest)
-2. Add `Leitostrap.exe` to your antivirus exclusions
-3. Run `Leitostrap.exe`
-4. Configure your FFlags in the editor
-5. Open Roblox and wait for the green status dot
-6. Click **Apply FastFlags** to inject
-
----
-
-## Team
-
-| Role | Name |
-|------|------|
-| **Owner** | Leito |
-| **Developer** | Lean |
-| **Developer** | Winnie |
-| **Developer** | Prezone |
-| **Developer** | Pepper |
-| **Developer** | Dem |
-| **Developer** | Sword |
-
-### Special Thanks
-- **Theo** (Offsets)
+1. Download the single `Leitostrap.exe` from [Latest Release](https://github.com/Leitostrap-Corporation/Injector/releases/latest).
+2. Run `Leitostrap.exe` (approve the Windows Defender exclusion prompt on first setup if shown).
+3. Choose your language and sign in with Discord.
+4. Configure FFlags in **FFlag Hub** or **FFlag Editor**, customize **Overlay** in **Mods**, and click **Launch** in **Settings → Roblox**.
 
 ---
 
 ## Links
 
 - [Website](https://leitostrap.netlify.app/)
-- [Discord Server](https://discord.gg/Ga2nGGPgJk)
-- [GitHub Repository](https://github.com/Leitostrap/Leitostrap-Injector)
-- [Latest Release](https://github.com/Leitostrap/Leitostrap-Injector/releases/latest)
-- [Offsets Source](https://offsets.imtheo.lol/fflags.hpp)
-
----
-
-<div align="center">
-  <sub>Made with care by the Leitostrap team.</sub>
-</div>
+- [Discord Server](https://discord.gg/tdJ3qemESs)
+- [GitHub Repository](https://github.com/Leitostrap-Corporation/Injector)
+- [Latest Release](https://github.com/Leitostrap-Corporation/Injector/releases/latest)

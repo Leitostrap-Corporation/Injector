@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Leitostrap Overlay</title>
+  <link rel="stylesheet" href="overlay.css">
+</head>
+<body>
+  <div id="editBanner" class="edit-banner" hidden>
+    <span>HUD EDIT MODE — Drag widgets anywhere · Press <strong id="editKeyLabel">RightShift</strong> to lock</span>
+  </div>
+
+  <div id="hudStats" class="hud-widget hud-stats" hidden>
+    <div class="stat-seg stat-brand">
+      <img src="assets/logo-xmas.png" alt="" class="brand-logo" onerror="this.style.display='none'">
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat-seg">
+      <svg class="stat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20V14M10 20V9M16 20V4M20 20V11"/>
+      </svg>
+      <span class="stat-val" id="fpsNum">--</span>
+      <span class="stat-unit">fps</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat-seg">
+      <svg class="stat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0"/>
+        <circle cx="12" cy="19.5" r="1.1" fill="currentColor" stroke="none"/>
+      </svg>
+      <span class="stat-val" id="pingNum">--</span>
+      <span class="stat-unit">ms</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat-seg">
+      <svg class="stat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/>
+      </svg>
+      <span class="stat-loc" id="locVal">Idle</span>
+    </div>
+  </div>
+
+  <div id="hudKeys" class="hud-widget hud-keys" hidden>
+    <div class="kb-cluster">
+      <div class="kb-row">
+        <div class="keycap is-wide" data-vk="9">TAB</div>
+        <div class="keycap" data-vk="81">Q</div>
+        <div class="keycap" data-vk="87">W</div>
+        <div class="keycap" data-vk="69">E</div>
+        <div class="keycap" data-vk="82">R</div>
+      </div>
+      <div class="kb-row">
+        <div class="keycap is-wide" data-vk="16,160,161">SHIFT</div>
+        <div class="keycap" data-vk="65">A</div>
+        <div class="keycap" data-vk="83">S</div>
+        <div class="keycap" data-vk="68">D</div>
+        <div class="keycap" data-vk="70">F</div>
+      </div>
+      <div class="kb-row">
+        <div class="keycap is-wide" data-vk="17,162,163">CTRL</div>
+        <div class="keycap" data-vk="90">Z</div>
+        <div class="keycap" data-vk="88">X</div>
+        <div class="keycap" data-vk="67">C</div>
+        <div class="keycap" data-vk="86">V</div>
+      </div>
+      <div class="kb-row">
+        <div class="keycap is-space" data-vk="32"><span class="space-bar"></span></div>
+      </div>
+    </div>
+
+    <div class="mouse-unit">
+      <div class="mouse-side">
+        <div class="mouse-xb" id="mXb1"></div>
+        <div class="mouse-xb" id="mXb2"></div>
+      </div>
+      <div class="mouse-shell">
+        <div class="mouse-top">
+          <div class="mouse-btn mouse-lmb" id="mLmb">LMB</div>
+          <div class="mouse-btn mouse-rmb" id="mRmb">RMB</div>
+          <div class="mouse-wheel-well">
+            <div class="mouse-wheel">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
+        <div class="mouse-seam"></div>
+        <div class="mouse-bot">
+          <div class="mouse-cps-row">
+            <span id="lmbCps">0</span>
+            <span class="cps-sep">|</span>
+            <span id="rmbCps">0</span>
+          </div>
+          <div class="mouse-cps-lbl">CPS</div>
+          <div class="mouse-led"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hudSpotify" class="hud-widget hud-spotify" hidden>
+    <div class="spot-bg" id="spotBg"></div>
+    <div class="spot-tint"></div>
+    <div class="spot-scrim"></div>
+    <div class="spot-ctrls">
+      <button type="button" class="spot-btn" id="spotPrev" title="Previous">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+      </button>
+      <button type="button" class="spot-btn is-play" id="spotPlay" title="Play/Pause">
+        <svg id="spotPlayIco" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button type="button" class="spot-btn" id="spotNext" title="Next">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+      </button>
+    </div>
+    <div class="spot-info">
+      <div class="spot-title" id="spotTitle">Spotify Not Running</div>
+      <div class="spot-sub" id="spotSub">Open Spotify to sync</div>
+      <div class="spot-prog-track">
+        <div class="spot-prog-fill" id="spotProgFill"></div>
+      </div>
+      <div class="spot-times">
+        <span id="spotElapsed">0:00</span>
+        <span class="spot-brand-txt">Spotify</span>
+        <span id="spotRemain">-0:00</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="overlay.js"></script>
+</body>
+</html>

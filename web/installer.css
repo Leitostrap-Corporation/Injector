@@ -1,0 +1,217 @@
+:root {
+  --ground: #000000;
+  --surface: #0e0e0e;
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #ececee;
+  --text-dim: #96969a;
+  --danger: #e81123;
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--ground);
+  color: var(--text);
+  font-family: "Geist", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.scene {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(255, 255, 255, 0.035) 0%, rgba(0, 0, 0, 0) 70%), var(--ground);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: opacity 420ms var(--ease-soft), transform 420ms var(--ease-soft);
+}
+
+.scene.leaving {
+  opacity: 0;
+  transform: scale(0.985);
+}
+
+.titlebar {
+  position: relative;
+  height: 52px;
+  padding: 10px 18px 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 30;
+  cursor: default;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  animation: fadeInSlow 480ms var(--ease-soft) both;
+}
+
+.brand-mark {
+  width: auto;
+  height: 24px;
+  display: block;
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  animation: fadeInSlow 480ms var(--ease-soft) 60ms both;
+}
+
+.cap {
+  width: 40px;
+  height: 30px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+  transition: background 200ms var(--ease-soft), color 200ms var(--ease-soft);
+}
+
+.cap svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+}
+
+.cap .ico-discord {
+  width: 17px;
+  height: 17px;
+}
+
+.cap:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.cap-close:hover {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.stack {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  z-index: 20;
+  animation: stackIn 560ms var(--ease-soft) 80ms both;
+}
+
+.status-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.desc {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.cancel {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  transition: background 200ms var(--ease-soft), color 200ms var(--ease-soft);
+}
+
+.cancel:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.cancel svg {
+  width: 14px;
+  height: 14px;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.85) 0%, #ffffff 100%);
+}
+
+@keyframes fadeInSlow {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes stackIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
