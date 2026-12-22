@@ -451,11 +451,23 @@ window.mountModsView = function (root) {
       </div>`;
   }
 
+  function maintenanceBanner() {
+    return `
+      <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:16px;padding:14px 16px;border-radius:14px;background:rgba(255,159,10,0.10);border:1px solid rgba(255,159,10,0.35);">
+        <span style="display:inline-flex;color:#ff9f0a;flex:0 0 auto;">${window.ICONS.bell}</span>
+        <div style="min-width:0;">
+          <div style="font-size:13.5px;font-weight:600;color:#ffb340;margin-bottom:2px;">Maintenance in progress</div>
+          <div style="font-size:12.5px;line-height:1.55;color:var(--fg3);">We're fixing this area — Mods is under maintenance right now, so some options may not respond until it's back.</div>
+        </div>
+      </div>`;
+  }
+
   function renderBody() {
-    if (activeSub === "sky") body.innerHTML = renderSkyTab();
-    else if (activeSub === "avatar") body.innerHTML = renderAvatarTab();
-    else if (activeSub === "ambient") body.innerHTML = renderAmbientTab();
-    else body.innerHTML = renderOverlayTab();
+    const banner = maintenanceBanner();
+    if (activeSub === "sky") body.innerHTML = banner + renderSkyTab();
+    else if (activeSub === "avatar") body.innerHTML = banner + renderAvatarTab();
+    else if (activeSub === "ambient") body.innerHTML = banner + renderAmbientTab();
+    else body.innerHTML = banner + renderOverlayTab();
 
     if (activeSub === "sky") {
       const rst = body.querySelector("#resetSkyBtn");

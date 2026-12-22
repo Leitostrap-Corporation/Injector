@@ -237,6 +237,16 @@ window.mountSettingsView = function (root) {
           { value: "unlimited", label: "unlimited" },
           { value: "custom", label: "custom" }
         ])}
+        <div class="item-row" id="uncapCustomRow" style="${window.APP.get("setting_uncapFps") === "custom" ? "" : "display:none;"}">
+          <div class="item-icon" style="--icon-color:#30d158">${window.ICONS.bolt}</div>
+          <div class="item-info">
+            <div class="item-label">Custom FPS limit</div>
+            <div class="item-desc">Written to FramerateCap in Roblox GlobalBasicSettings_13.xml, then the file is locked read-only</div>
+          </div>
+          <div class="item-ctrl">
+            <input type="number" class="ui-input" id="uncapCustomInput" min="1" max="100000" step="1" value="${window.APP.get("setting_uncapFpsCustom")}" style="width:120px;">
+          </div>
+        </div>
       `)}`;
   }
 
@@ -524,6 +534,19 @@ window.mountSettingsView = function (root) {
     behavior: { title: "Behavior", fn: buildBehaviorPane }
   };
 
+  function resolveUncapFpsValue(val) {
+    const chosen = String(val || window.APP.get("setting_uncapFps") || "60");
+    if (chosen !== "custom") return chosen;
+    const inp = body.querySelector("#uncapCustomInput");
+    const raw = Number((inp && inp.value) || window.APP.get("setting_uncapFpsCustom") || 0);
+    return String(Number.isFinite(raw) && raw > 0 ? Math.min(100000, Math.round(raw)) : 360);
+  }
+
+  function pushUncapFps(val) {
+    window.APP.set("setting_uncapFpsApplied", true);
+    window.APP.sendHost({ type: "setUncapFps", value: resolveUncapFpsValue(val) });
+  }
+
   function bindHandlers() {
     body.querySelectorAll(".item-row[data-sw-key]").forEach((row) => {
       row.addEventListener("click", () => {
@@ -578,6 +601,11 @@ window.mountSettingsView = function (root) {
           window.APP.set(key, val);
           grp.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("is-on", b === btn));
           if (window.SOUNDS) window.SOUNDS.play("click");
+          if (key === "setting_uncapFps") {
+            const customRow = body.querySelector("#uncapCustomRow");
+            if (customRow) customRow.style.display = val === "custom" ? "" : "none";
+            pushUncapFps(val);
+          }
         });
       });
     });
@@ -613,6 +641,21 @@ window.mountSettingsView = function (root) {
         window.APP.toast("Position Updated", "Notifications will appear here", "info");
       });
     });
+
+    const uncapInp = body.querySelector("#uncapCustomInput");
+    if (uncapInp) {
+      uncapInp.addEventListener("change", () => {
+        const raw = Number(uncapInp.value);
+        const n = Number.isFinite(raw) && raw > 0 ? Math.min(100000, Math.round(raw)) : 0;
+        if (!n) {
+          uncapInp.value = String(window.APP.get("setting_uncapFpsCustom") || 360);
+          return;
+        }
+        uncapInp.value = String(n);
+        window.APP.set("setting_uncapFpsCustom", String(n));
+        if (window.APP.get("setting_uncapFps") === "custom") pushUncapFps("custom");
+      });
+    }
 
     const bgUrlInp = body.querySelector("#bgUrlInput");
     if (bgUrlInp) {

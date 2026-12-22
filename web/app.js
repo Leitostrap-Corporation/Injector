@@ -497,6 +497,18 @@ if (host) {
       else window.APP.toast("Roblox Installer", data.error || "Download failed", "warning");
     }
     if (data.type === "offsetsFFlags") window.APP.setOffsetsData(data);
+    if (data.type === "uncapFpsResult") {
+      if (data.ok) {
+        if (window.SOUNDS) window.SOUNDS.play("success");
+        window.APP.toast(
+          "UnCap Fps",
+          `FramerateCap set to ${Number(data.fps) >= 100000 ? "unlimited" : data.fps} · Roblox settings file locked read-only`,
+          "success"
+        );
+      } else {
+        window.APP.toast("UnCap Fps", data.error || "Could not update the Roblox settings file", "warning");
+      }
+    }
     if (data.type === "nativeLogs") {
       window.dispatchEvent(new CustomEvent("leito:native-logs", { detail: data }));
     }
@@ -599,6 +611,13 @@ if (savedLanguage && isAuthed) {
 window.APP.sendHost({ type: "ready" });
 window.APP.pushModStateToHost();
 window.APP.sendHost({ type: "setMinimizeToTray", value: Boolean(window.APP.get("setting_systemTrayOnClose")) });
+if (window.APP.get("setting_uncapFpsApplied")) {
+  const ucfVal = String(window.APP.get("setting_uncapFps") || "60");
+  window.APP.sendHost({
+    type: "setUncapFps",
+    value: ucfVal === "custom" ? String(window.APP.get("setting_uncapFpsCustom") || "360") : ucfVal
+  });
+}
 window.APP.syncOverlayToHost();
 window.APP.syncRpcToHost();
 

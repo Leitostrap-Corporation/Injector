@@ -2,9 +2,12 @@
 // Per-version offset loading for the memory method.
 //
 // Order of preference:
-//   1. %LocalAppData%\Leitostrap\  -> FFlags.json / Offsets.json / *.hpp
-//   2. remote dump for the running Roblox version (archive path, then latest)
-//   3. static fallbacks from off.hpp
+//   1. %LocalAppData%\Leitostrap\offsets\<version>\ -> per-version cache
+//   2. %LocalAppData%\Leitostrap\  -> FFlags.json / Offsets.json / *.hpp
+//   3. remote dump for the running Roblox version: the archive entry for that
+//      exact version first; the "latest" dump is only accepted when the running
+//      build IS the latest, so an older client never gets foreign offsets
+//   4. static fallbacks from off.hpp
 //
 // Everything that lands here is merged into MemoryOffsets, which is the same
 // store the flag writer and the watchdog read from.
@@ -466,11 +469,25 @@ namespace dump {
 				const bool isJson = url.compare(url.size() - 5, 5, ".json") == 0;
 				const bool ok = isJson ? parseOffsetsJson(text, parsed) : parseOffsetsHpp(text, parsed);
 				if (ok) {
-					collected.insert(collected.end(), parsed.begin(), parsed.end());
-					totalFetched += static_cast<int>(parsed.size());
-					saveVersionCache(latestVersion.empty() ? version : latestVersion, isJson ? "FFlags.json" : "FFlags.hpp", text);
-					if (version.empty() || version == latestVersion) matchedRunningVersion = true;
-					logMessage(LogLevel::Info, "offsets: fetched latest FFlags (" + std::to_string(parsed.size()) + ", ver=" + latestVersion + ")");
+					// The "latest" dump may only back the running build when it
+					// really is that build. A user on an older Roblox gets the
+					// archive dump for their own version, never this one.
+					const bool usable = version.empty() ||
+						(!latestVersion.empty() && latestVersion == version);
+					if (usable) {
+						collected.insert(collected.end(), parsed.begin(), parsed.end());
+						totalFetched += static_cast<int>(parsed.size());
+						matchedRunningVersion = true;
+						if (!latestVersion.empty()) {
+							saveVersionCache(latestVersion, isJson ? "FFlags.json" : "FFlags.hpp", text);
+						}
+						logMessage(LogLevel::Info, "offsets: fetched latest FFlags (" + std::to_string(parsed.size()) + ", ver=" + latestVersion + ")");
+					}
+					else {
+						logMessage(LogLevel::Warning,
+							"offsets: latest dump is " + (latestVersion.empty() ? std::string("unknown") : latestVersion) +
+							" but Roblox runs " + version + " -> archive offsets kept, latest discarded");
+					}
 					break;
 				}
 			}
@@ -479,18 +496,30 @@ namespace dump {
 		const std::string engineUrl = std::string(kSupabaseRaw) + "/offsets.hpp";
 		if (fetchText(engineUrl, text, 10000)) {
 			const std::string supVer = extractClientVersion(text);
-			if (version.empty() || supVer.empty() || supVer == version || !matchedRunningVersion) {
+			// Same rule: an engine dump only applies to the build it was taken
+			// from (or when the running build could not be determined).
+			if (version.empty() || (!supVer.empty() && supVer == version)) {
 				Pairs engineParsed;
 				if (parseOffsetsHpp(text, engineParsed)) {
 					collected.insert(collected.end(), engineParsed.begin(), engineParsed.end());
 					totalFetched += static_cast<int>(engineParsed.size());
+					matchedRunningVersion = true;
 					logMessage(LogLevel::Info, "offsets: fetched engine offsets.hpp (" + std::to_string(engineParsed.size()) + ", ver=" + supVer + ")");
 				}
+			}
+			else {
+				logMessage(LogLevel::Warning,
+					"offsets: engine dump is " + supVer + " but Roblox runs " + version + " -> skipped");
 			}
 		}
 
 		if (totalFetched == 0) {
-			logMessage(LogLevel::Warning, "offsets: no remote dump reachable");
+			logMessage(LogLevel::Warning,
+				"offsets: no remote dump reachable for " + (version.empty() ? std::string("unknown build") : version));
+		}
+		else if (!matchedRunningVersion && !version.empty()) {
+			logMessage(LogLevel::Warning,
+				"offsets: no source matched running build " + version + ", static fallbacks stay in effect");
 		}
 		return totalFetched;
 	}

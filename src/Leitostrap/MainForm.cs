@@ -417,6 +417,12 @@ public sealed class MainForm : Form
                         if (!string.IsNullOrWhiteSpace(code)) AppPaths.WriteLanguage(code);
                     }
                     break;
+                case "setUncapFps":
+                    if (root.TryGetProperty("value", out var uncapElement))
+                    {
+                        ApplyUncapFps(uncapElement.GetString() ?? "");
+                    }
+                    break;
             }
         }
     }
@@ -1210,6 +1216,111 @@ public sealed class MainForm : Form
             }
         }
         return list;
+    }
+
+    // UnCap Fps: the limit the player picks is written straight into Roblox's
+    // global settings XML (FramerateCap, a plain int and not an FFlag) and the
+    // file is then set read-only so the client cannot lower the cap again.
+    private static string? FindGlobalSettingsXml()
+    {
+        var robloxDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox");
+        var primary = Path.Combine(robloxDir, "GlobalBasicSettings_13.xml");
+        if (File.Exists(primary)) return primary;
+        try
+        {
+            return Directory.GetFiles(robloxDir, "GlobalBasicSettings_*.xml")
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static int ParseUncapFpsValue(string value)
+    {
+        var v = (value ?? "").Trim().ToLowerInvariant();
+        if (v.Length == 0) return 0;
+        // "unlimited" is stored as a cap no monitor can reach, so every engine
+        // interpretation of FramerateCap behaves as uncapped.
+        if (v == "unlimited" || v == "uncapped") return 100000;
+        if (int.TryParse(v, out var n) && n > 0) return Math.Min(n, 100000);
+        return 0;
+    }
+
+    private void ApplyUncapFps(string value)
+    {
+        var fps = ParseUncapFpsValue(value);
+        if (fps <= 0)
+        {
+            SendUncapFpsResult(false, 0, "Invalid FPS value");
+            return;
+        }
+
+        var path = FindGlobalSettingsXml();
+        if (path == null)
+        {
+            SendUncapFpsResult(false, fps, "Roblox global settings XML not found yet — run Roblox once and retry");
+            return;
+        }
+
+        try
+        {
+            var info = new FileInfo(path);
+            if (info.IsReadOnly) info.IsReadOnly = false;
+
+            var text = File.ReadAllText(path);
+            var newline = text.Contains("\r\n") ? "\r\n" : "\n";
+            var tag = "<int name=\"FramerateCap\">" + fps + "</int>";
+            var updated = Regex.Replace(text, "<int name=\"FramerateCap\">-?[0-9]+</int>", tag);
+
+            if (updated.IndexOf(tag, StringComparison.Ordinal) < 0)
+            {
+                // No FramerateCap entry yet: add one inside <Properties>.
+                var close = updated.IndexOf("</Properties>", StringComparison.Ordinal);
+                if (close < 0)
+                {
+                    SendUncapFpsResult(false, fps, "FramerateCap entry missing from the settings XML");
+                    return;
+                }
+                var lineStart = close;
+                while (lineStart > 0 && (updated[lineStart - 1] == '\t' || updated[lineStart - 1] == ' ')) lineStart--;
+                updated = updated.Insert(lineStart, "\t\t\t" + tag + newline);
+            }
+
+            File.WriteAllText(path, updated);
+            new FileInfo(path).IsReadOnly = true;
+            SendUncapFpsResult(true, fps, null);
+        }
+        catch (Exception ex)
+        {
+            SendUncapFpsResult(false, fps, ex.Message);
+        }
+    }
+
+    private void SendUncapFpsResult(bool ok, int fps, string? error)
+    {
+        if (IsDisposed || Disposing) return;
+        try
+        {
+            BeginInvoke(() =>
+            {
+                if (IsDisposed || Disposing) return;
+                var core = webView.CoreWebView2;
+                if (core == null) return;
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "uncapFpsResult",
+                    ok,
+                    fps,
+                    error = error ?? ""
+                }));
+            });
+        }
+        catch
+        {
+        }
     }
 
     private void HandleClientApplyConfig(JsonElement root)

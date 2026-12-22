@@ -68,6 +68,8 @@ window.APP = (() => {
     setting_animationsEnabled: true,
     setting_animationSpeed: "slow",
     setting_uncapFps: "60",
+    setting_uncapFpsCustom: "360",
+    setting_uncapFpsApplied: false,
     setting_animationStyle: "smooth",
     setting_buttonSound: true,
     setting_customCssEnabled: false,
