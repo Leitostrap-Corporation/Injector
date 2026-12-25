@@ -110,6 +110,10 @@ window.mountEditorView = function (root) {
   let selectedRowIdx = -1;
   let termOpen = !window.APP.get("setting_hideTerminal") && window.APP.get("setting_pinTerminal");
   let logs = ["[Leitostrap] FFlag Table Editor ready."];
+  const PAGE_SIZE = 100;
+  let currentPage = 0;
+  let cachedRows = null;
+  let persistTimer = 0;
 
   root.innerHTML = `
     <div class="ed-shell${window.APP.get("setting_explorerSide") === "right" ? " explorer-right" : ""}" id="edShell">
@@ -168,6 +172,11 @@ window.mountEditorView = function (root) {
               <tbody id="ffTableBody"></tbody>
             </table>
             <div class="ff-empty" id="ffEmpty" hidden>No FFlags in this file. Click "Add FFlag" to create one.</div>
+            <div class="ff-pager" id="ffPager" hidden>
+              <button type="button" class="btn btn-secondary" id="ffPrevPage">Prev</button>
+              <span id="ffPageInfo">Page 1 / 1</span>
+              <button type="button" class="btn btn-secondary" id="ffNextPage">Next</button>
+            </div>
           </div>
           <div class="ed-terminal" id="edTerminal" ${termOpen ? "" : "hidden"}>
             <div class="ed-term-head">
@@ -195,8 +204,13 @@ window.mountEditorView = function (root) {
   const spTree = root.querySelector("#spTree");
   const edTabbar = root.querySelector("#edTabbar");
   const ffTableWrap = root.querySelector("#ffTableWrap");
+  const ffTable = root.querySelector("#ffTableWrap .ff-table");
   const ffTableBody = root.querySelector("#ffTableBody");
   const ffEmpty = root.querySelector("#ffEmpty");
+  const ffPager = root.querySelector("#ffPager");
+  const ffPageInfo = root.querySelector("#ffPageInfo");
+  const ffPrevPage = root.querySelector("#ffPrevPage");
+  const ffNextPage = root.querySelector("#ffNextPage");
   const ffSearchInput = root.querySelector("#ffSearchInput");
   const ffCountBadge = root.querySelector("#ffCountBadge");
   const termEl = root.querySelector("#edTerminal");
@@ -223,10 +237,23 @@ window.mountEditorView = function (root) {
   }
 
   function getActiveRows() {
+    if (cachedRows) return cachedRows;
     const tab = activeTab();
     if (!tab) return [];
     const content = (files[tab.folder] && files[tab.folder][tab.name]) ?? "{}";
-    return jsonToRows(content);
+    cachedRows = jsonToRows(content);
+    return cachedRows;
+  }
+
+  function flushPersist(rows) {
+    const tab = activeTab();
+    if (!tab) return;
+    if (!files[tab.folder]) files[tab.folder] = {};
+    files[tab.folder][tab.name] = rowsToJson(rows);
+    window.APP.setJson("leito_editor_files", files);
+    window.APP.sendHost({ type: "saveEditorFiles", files });
+    try { localStorage.removeItem("leito_fflag_table"); } catch { }
+    window.APP.notifyFFlagsChanged();
   }
 
   function persistFiles() {
@@ -234,15 +261,17 @@ window.mountEditorView = function (root) {
     window.APP.sendHost({ type: "saveEditorFiles", files });
   }
 
-  function saveActiveRows(rows) {
-    const tab = activeTab();
-    if (!tab) return;
-    if (!files[tab.folder]) files[tab.folder] = {};
-    files[tab.folder][tab.name] = rowsToJson(rows);
-    persistFiles();
-    const activeAllRows = jsonToRows(files.FFlags[firstFFKey(files.FFlags)] || "{}");
-    window.APP.setJson("leito_fflag_table", activeAllRows);
-    window.APP.notifyFFlagsChanged();
+  function saveActiveRows(rows, immediate = false) {
+    cachedRows = rows;
+    if (persistTimer) clearTimeout(persistTimer);
+    if (immediate) {
+      flushPersist(rows);
+      return;
+    }
+    persistTimer = setTimeout(() => {
+      persistTimer = 0;
+      flushPersist(cachedRows || getActiveRows());
+    }, 180);
   }
 
   function saveTabs() {
@@ -261,106 +290,130 @@ window.mountEditorView = function (root) {
     statusCount.textContent = `${validCount} FFlags`;
   }
 
+  function escapeAttr(val) {
+    return String(val ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+
   function renderTable() {
     const rows = getActiveRows();
     updateStatusAndCounts(rows);
 
-    const indexed = rows.map((row, idx) => ({ row, idx })).filter(({ row }) => {
-      if (!tableSearch) return true;
-      return row.name.toLowerCase().includes(tableSearch) || String(row.value).toLowerCase().includes(tableSearch);
-    });
+    const indexed = [];
+    if (!tableSearch) {
+      for (let i = 0; i < rows.length; i++) indexed.push({ row: rows[i], idx: i });
+    } else {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (r.name.toLowerCase().includes(tableSearch) || String(r.value).toLowerCase().includes(tableSearch)) {
+          indexed.push({ row: r, idx: i });
+        }
+      }
+    }
 
-    ffTableBody.innerHTML = "";
+    const totalPages = Math.max(1, Math.ceil(indexed.length / PAGE_SIZE));
+    if (currentPage >= totalPages) currentPage = totalPages - 1;
+    if (currentPage < 0) currentPage = 0;
+
+    const start = currentPage * PAGE_SIZE;
+    const slice = indexed.slice(start, start + PAGE_SIZE);
+
     ffEmpty.hidden = indexed.length > 0;
+    if (ffPager) {
+      ffPager.hidden = indexed.length <= PAGE_SIZE;
+      ffPageInfo.textContent = `Page ${currentPage + 1} / ${totalPages} (${indexed.length})`;
+      ffPrevPage.disabled = currentPage <= 0;
+      ffNextPage.disabled = currentPage >= totalPages - 1;
+    }
 
-    indexed.forEach(({ row, idx }) => {
-      const tr = document.createElement("tr");
-      if (idx === selectedRowIdx) tr.classList.add("is-selected");
-
-      const tdName = document.createElement("td");
-      const nameInput = document.createElement("input");
-      nameInput.type = "text";
-      nameInput.className = "ff-cell-input";
-      nameInput.placeholder = "FFlagName...";
-      nameInput.value = row.name;
-      nameInput.addEventListener("focus", () => { selectedRowIdx = idx; });
-      nameInput.addEventListener("input", () => {
-        rows[idx].name = nameInput.value;
-        saveActiveRows(rows);
-        updateStatusAndCounts(rows);
-      });
-      tdName.appendChild(nameInput);
-
-      const tdValue = document.createElement("td");
+    ffTableBody.innerHTML = slice.map(({ row, idx }) => {
+      const selCls = idx === selectedRowIdx ? " is-selected" : "";
+      let valHtml;
       if (row.type === "Bool") {
         const isTrue = row.value === true || row.value === "true";
-        const boolBtn = document.createElement("button");
-        boolBtn.type = "button";
-        boolBtn.className = `ff-bool-btn ${isTrue ? "is-true" : "is-false"}`;
-        boolBtn.textContent = isTrue ? "True" : "False";
-        boolBtn.addEventListener("click", () => {
-          const next = !(rows[idx].value === true || rows[idx].value === "true");
-          rows[idx].value = next;
-          saveActiveRows(rows);
-          renderTable();
-        });
-        tdValue.appendChild(boolBtn);
+        valHtml = `<button type="button" class="ff-bool-btn ${isTrue ? "is-true" : "is-false"}" data-act="bool">${isTrue ? "True" : "False"}</button>`;
       } else {
-        const valInput = document.createElement("input");
-        valInput.type = row.type === "Int" ? "number" : "text";
-        valInput.className = "ff-cell-input";
-        valInput.placeholder = row.type === "Int" ? "0" : "Value...";
-        valInput.value = String(row.value ?? "");
-        valInput.addEventListener("focus", () => { selectedRowIdx = idx; });
-        valInput.addEventListener("input", () => {
-          rows[idx].value = row.type === "Int" ? Number(valInput.value || 0) : valInput.value;
-          saveActiveRows(rows);
-        });
-        tdValue.appendChild(valInput);
+        const inType = row.type === "Int" ? "number" : "text";
+        const ph = row.type === "Int" ? "0" : "Value...";
+        valHtml = `<input type="${inType}" class="ff-cell-input" data-field="value" placeholder="${ph}" value="${escapeAttr(row.value)}">`;
       }
+      return `
+        <tr class="${selCls}" data-idx="${idx}">
+          <td><input type="text" class="ff-cell-input" data-field="name" placeholder="FFlagName..." value="${escapeAttr(row.name)}"></td>
+          <td>${valHtml}</td>
+          <td><button type="button" class="ff-type-select" data-act="type">${row.type}</button></td>
+          <td style="text-align:right;"><button type="button" class="ff-del-btn" data-act="del" aria-label="Remove FFlag">${window.ICONS.trash}</button></td>
+        </tr>`;
+    }).join("");
+  }
 
-      const tdType = document.createElement("td");
-      const typeSel = window.APP.createCustomSelect({
-        options: [
-          { value: "Bool", label: "Bool" },
-          { value: "Int", label: "Int" },
-          { value: "String", label: "String" }
-        ],
-        value: row.type,
-        width: "100%",
-        onChange: (nextType) => {
-          rows[idx].type = nextType;
-          if (nextType === "Bool") rows[idx].value = false;
-          else if (nextType === "Int") rows[idx].value = Number.isFinite(Number(rows[idx].value)) ? Math.trunc(Number(rows[idx].value)) : 0;
-          else rows[idx].value = String(rows[idx].value ?? "");
-          saveActiveRows(rows);
-          renderTable();
-        }
-      });
-      tdType.appendChild(typeSel);
+  ffTableBody.addEventListener("focusin", (e) => {
+    const tr = e.target.closest("tr[data-idx]");
+    if (tr) selectedRowIdx = Number(tr.dataset.idx);
+  });
 
-      const tdAct = document.createElement("td");
-      tdAct.style.textAlign = "right";
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "ff-del-btn";
-      delBtn.setAttribute("aria-label", "Remove FFlag");
-      delBtn.innerHTML = window.ICONS.trash;
-      delBtn.addEventListener("click", () => {
-        const removed = rows[idx].name || "FFlag";
-        rows.splice(idx, 1);
-        selectedRowIdx = -1;
-        saveActiveRows(rows);
+  ffTableBody.addEventListener("input", (e) => {
+    const tr = e.target.closest("tr[data-idx]");
+    if (!tr) return;
+    const idx = Number(tr.dataset.idx);
+    const rows = getActiveRows();
+    const row = rows[idx];
+    if (!row) return;
+    const field = e.target.dataset.field;
+    if (field === "name") {
+      row.name = e.target.value;
+      saveActiveRows(rows);
+      updateStatusAndCounts(rows);
+    } else if (field === "value") {
+      row.value = row.type === "Int" ? Number(e.target.value || 0) : e.target.value;
+      saveActiveRows(rows);
+    }
+  });
+
+  ffTableBody.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const tr = btn.closest("tr[data-idx]");
+    if (!tr) return;
+    const idx = Number(tr.dataset.idx);
+    const rows = getActiveRows();
+    const row = rows[idx];
+    if (!row) return;
+    const act = btn.dataset.act;
+    if (act === "bool") {
+      row.value = !(row.value === true || row.value === "true");
+      saveActiveRows(rows, true);
+      renderTable();
+    } else if (act === "type") {
+      const order = ["Bool", "Int", "String"];
+      const nextType = order[(order.indexOf(row.type) + 1) % order.length];
+      row.type = nextType;
+      if (nextType === "Bool") row.value = false;
+      else if (nextType === "Int") row.value = Number.isFinite(Number(row.value)) ? Math.trunc(Number(row.value)) : 0;
+      else row.value = String(row.value ?? "");
+      saveActiveRows(rows, true);
+      renderTable();
+    } else if (act === "del") {
+      const removed = row.name || "FFlag";
+      rows.splice(idx, 1);
+      selectedRowIdx = -1;
+      saveActiveRows(rows, true);
+      renderTable();
+      logLine(`Removed ${removed}`);
+    }
+  });
+
+  if (ffPrevPage) {
+    ffPrevPage.addEventListener("click", () => {
+      if (currentPage > 0) {
+        currentPage--;
         renderTable();
-        logLine(`Removed ${removed}`);
-      });
-      tdAct.appendChild(delBtn);
-
-      tr.appendChild(tdName);
-      tr.appendChild(tdValue);
-      tr.appendChild(tdType);
-      tr.appendChild(tdAct);
-      ffTableBody.appendChild(tr);
+      }
+    });
+  }
+  if (ffNextPage) {
+    ffNextPage.addEventListener("click", () => {
+      currentPage++;
+      renderTable();
     });
   }
 
@@ -449,6 +502,8 @@ window.mountEditorView = function (root) {
     }
     activeTabIdx = idx;
     selectedRowIdx = -1;
+    cachedRows = null;
+    currentPage = 0;
     renderTabs();
     renderTree();
     renderTable();
@@ -459,6 +514,8 @@ window.mountEditorView = function (root) {
     openTabs.splice(idx, 1);
     if (activeTabIdx >= openTabs.length) activeTabIdx = openTabs.length - 1;
     selectedRowIdx = -1;
+    cachedRows = null;
+    currentPage = 0;
     saveTabs();
     renderTabs();
     renderTree();
@@ -635,6 +692,7 @@ window.mountEditorView = function (root) {
 
   ffSearchInput.addEventListener("input", () => {
     tableSearch = ffSearchInput.value.trim().toLowerCase();
+    currentPage = 0;
     renderTable();
   });
 
@@ -653,7 +711,8 @@ window.mountEditorView = function (root) {
   });
 
   root.querySelector("#edClearBtn").addEventListener("click", () => {
-    saveActiveRows([]);
+    saveActiveRows([], true);
+    currentPage = 0;
     renderTable();
     logLine(`Cleared ${activeTab().name}`);
   });
@@ -664,14 +723,20 @@ window.mountEditorView = function (root) {
     const file = fileInput.files && fileInput.files[0];
     fileInput.value = "";
     if (!file) return;
-    const text = await file.text();
-    files.FFlags[file.name] = text;
-    persistFiles();
-    openFolders.add("FFlags");
-    openFile("FFlags", file.name);
-    window.APP.notifyFFlagsChanged();
-    logLine(`Imported ${file.name}`);
-    window.APP.toast("Imported", file.name, "success");
+    try {
+      const text = await file.text();
+      files.FFlags[file.name] = text;
+      persistFiles();
+      openFolders.add("FFlags");
+      openFile("FFlags", file.name);
+      window.APP.notifyFFlagsChanged();
+      logLine(`Imported ${file.name}`);
+      window.APP.toast("Imported", file.name, "success");
+    } catch (err) {
+      const msg = (err && err.message) || String(err);
+      logLine(`Import failed for ${file.name}: ${msg}`);
+      window.APP.toast("Import failed", msg, "error");
+    }
   });
 
   root.querySelector("#edExportBtn").addEventListener("click", () => {
@@ -713,6 +778,7 @@ window.mountEditorView = function (root) {
 
   window.addEventListener("leito:editor-reload", () => {
     files = loadFiles();
+    cachedRows = null;
     renderTree();
     renderTable();
   });
@@ -731,6 +797,7 @@ window.mountEditorView = function (root) {
       return;
     }
     files = next;
+    cachedRows = null;
     window.APP.setJson("leito_editor_files", files);
     openTabs = migrateTabs(openTabs, files);
     activeTabIdx = Math.min(activeTabIdx, openTabs.length - 1);

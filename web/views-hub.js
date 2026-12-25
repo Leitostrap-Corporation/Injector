@@ -176,18 +176,7 @@ window.mountHubView = function (root, openInEditorFn) {
     const merged = Object.assign({}, current, pack.flags);
     files.FFlags[ffKey] = JSON.stringify(merged, null, 2);
     window.APP.setJson("leito_editor_files", files);
-
-    const rows = window.APP.getJson("leito_fflag_table", []);
-    const map = new Map(rows.map((r) => [r.name, r]));
-    Object.entries(pack.flags).forEach(([k, v]) => {
-      const type = typeof v === "boolean" || v === "True" || v === "False" || v === "true" || v === "false"
-        ? "bool"
-        : /^-?\d+(\.\d+)?$/.test(String(v))
-          ? "int"
-          : "string";
-      map.set(k, { name: k, value: String(v), type });
-    });
-    window.APP.setJson("leito_fflag_table", Array.from(map.values()));
+    try { localStorage.removeItem("leito_fflag_table"); } catch { }
 
     if (pack.remoteId) {
       pack.downloads += 1;

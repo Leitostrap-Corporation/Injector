@@ -1,0 +1,28 @@
+- Complete UI rework with smooth animations
+- Added 20 static and 20 animated themes
+- Added custom PNG and GIF background support
+- Added startup loading screen with split-logo animation
+- Added Discord OAuth2 sign-in
+- Added Dashboard with weekly usage stats
+- Added Global Top 100 Leaderboard
+- Added automatic Top 1, 2 and 3 Time frames
+- Added Christmas Advent Calendar with Claim All
+- Added exclusive December 31 New Year gift
+- Added 24h global Missions
+- Added Candy Roulette with drop percentages
+- Reworked Avatar Frames, Name Styles, and custom icons
+- Rebuilt FFlag Editor as a paginated table for 10k+ FFlags
+- Added Popular, Community, and Default FFlag Hub
+- Added pure C# in-memory FFlag engine with 1s watchdog
+- Added per-version Archive and Latest offsets auto-detection
+- Added Auto Apply, Apply All Instances, and Sequential Apply
+- Added native Overlay HUD with Keystrokes and CPS
+- Added live Roblox FPS, Ping, and game icon on Overlay
+- Added dynamic Spotify card on Overlay
+- Added Lag Switch in Mods
+- Added Continue game tracker with Rejoin
+- Added Roblox Version Manager and UnCap Fps
+- Added Roblox local cleaner and identity reset
+- Added Discord Rich Presence
+- Added full multi-language translation support
+- Added Windows Defender automatic exclusions and system tray menu

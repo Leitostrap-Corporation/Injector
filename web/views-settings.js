@@ -208,24 +208,6 @@ window.mountSettingsView = function (root) {
             </div>
           </div>`}
       `)}
-      ${section("Roblox HWID Spoofer", `
-        ${rowSwitch("setting_spooferMac", "Spoof MAC address", "Randomize network adapter hardware MAC identity", window.ICONS.globe, "#5ac8fa")}
-        ${rowSwitch("setting_spooferDriver", "Load kernel driver", "Apply low-level hardware identifier virtualization", window.ICONS.cpu, "#bf5af2")}
-        ${rowSwitch("setting_spooferCleaner", "Run smart cleaner", "Clear Roblox local telemetry and tracking caches", window.ICONS.trash, "#ff9f0a")}
-        <div class="item-row">
-          <div class="item-icon" style="--icon-color:#30d158">${window.ICONS.shieldCheck}</div>
-          <div class="item-info">
-            <div class="item-label">Hardware Identity</div>
-            <div class="item-desc">Apply selected spoofer modules cleanly before launching Roblox</div>
-          </div>
-          <div class="item-ctrl">
-            <button type="button" class="btn btn-primary" id="btnStartSpoof">
-              ${window.ICONS.shieldCheck}
-              <span>Start Spoof</span>
-            </button>
-          </div>
-        </div>
-      `)}
       ${section("UnCap Fps", `
         ${rowSeg("setting_uncapFps", "UnCap Fps", "Choose the FPS limit used when uncapping Roblox", window.ICONS.bolt, "#30d158", [
           { value: "60", label: "60" },
@@ -247,6 +229,24 @@ window.mountSettingsView = function (root) {
             <input type="number" class="ui-input" id="uncapCustomInput" min="1" max="100000" step="1" value="${window.APP.get("setting_uncapFpsCustom")}" style="width:120px;">
           </div>
         </div>
+      `)}
+      ${section("Roblox HWID Spoofer", `
+        ${rowSwitch("setting_spooferMac", "Spoof Roblox Network ID", "Randomize Roblox BrowserTrackerId, Analytics gaID & dice tokens", window.ICONS.globe, "#5ac8fa")}
+        ${rowSwitch("setting_spooferDriver", "Spoof Roblox Hardware Profile", "Randomize Roblox AppInstallationId, rbx-storage.id & benchmark hash", window.ICONS.cpu, "#bf5af2")}
+        ${rowSwitch("setting_spooferCleaner", "Run Smart Cleaner", "Clear Roblox local logs, caches, OTA & storage databases", window.ICONS.trash, "#ff9f0a")}
+        <div class="item-row">
+          <div class="item-icon" style="--icon-color:#30d158">${window.ICONS.shieldCheck}</div>
+          <div class="item-info">
+            <div class="item-label">Roblox Identity Spoofer</div>
+            <div class="item-desc">Safely closes Roblox and randomizes Roblox-only identifiers &amp; caches</div>
+          </div>
+          <div class="item-ctrl">
+            <button type="button" class="btn btn-primary" id="btnStartSpoof">
+              ${window.ICONS.shieldCheck}
+              <span>Start Spoof</span>
+            </button>
+          </div>
+        </div>
       `)}`;
   }
 
@@ -259,14 +259,15 @@ window.mountSettingsView = function (root) {
       { value: "error", label: "Error" },
       { value: "runtime-error", label: "Runtime Error" }
     ];
+    const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
     return `
-      ${section("Injection", `
+      ${section(t("applyFFlagsTitle") === "applyFFlagsTitle" ? "Apply FFlags" : t("applyFFlagsTitle"), `
         ${rowSwitch("setting_launchRobloxOnStart", "Launch Roblox on Start", "Start the supported Roblox version when Leitostrap opens", window.ICONS.play, "#5ac8fa")}
-        ${rowSwitch("setting_autoAttach", "Auto Inject", "Automatically apply into Roblox when it launches", window.ICONS.bolt, "#30d158")}
-        ${rowSwitch("setting_autoAttachAllInstances", "Inject All Instances", "Target every running Roblox client automatically", window.ICONS.squares, "#64d2ff")}
-        ${rowSwitch("setting_autoAttachSequential", "Sequential Inject", "Process clients one after another instead of all at once", window.ICONS.arrowPath, "#64d2ff")}
+        ${rowSwitch("setting_autoAttach", t("autoApply") === "autoApply" ? "Auto Apply" : t("autoApply"), "Automatically apply FFlags into Roblox when it launches", window.ICONS.bolt, "#30d158")}
+        ${rowSwitch("setting_autoAttachAllInstances", t("applyAllInstances") === "applyAllInstances" ? "Apply All Instances" : t("applyAllInstances"), "Target every running Roblox client automatically", window.ICONS.squares, "#64d2ff")}
+        ${rowSwitch("setting_autoAttachSequential", t("sequentialApply") === "sequentialApply" ? "Sequential Apply" : t("sequentialApply"), "Apply FFlags to clients one after another instead of all at once", window.ICONS.arrowPath, "#64d2ff")}
         ${rowSwitch("setting_skipVersionCheck", "Skip Version Check", "Skip the Roblox version check when applying", window.ICONS.shieldCheck, "#ff9f0a")}
-        ${rowRange("setting_attachTimeout", "Inject Timeout", "How long Leitostrap waits before cancelling (seconds)", window.ICONS.clock, "#ffcc00", 10, 60, 1, "s")}
+        ${rowRange("setting_attachTimeout", t("applyTimeout") === "applyTimeout" ? "Apply Timeout" : t("applyTimeout"), "How long Leitostrap waits before cancelling (seconds)", window.ICONS.clock, "#ffcc00", 10, 60, 1, "s")}
       `)}
       ${section("Console", `
         ${rowSwitch("setting_consoleRedirection", "Console Redirection", "Capture client console output into the Output panel", window.ICONS.terminal, "#30d158")}
@@ -863,16 +864,16 @@ window.mountSettingsView = function (root) {
           return;
         }
         window.APP.openModal({
-          title: "Confirm Hardware Spoof",
-          subtitle: "Ensure Roblox is closed before applying hardware changes",
-          bodyHtml: `<div style="font-size:12.5px;color:var(--fg2);line-height:1.5;">Selected modules: ${[mac && "MAC Address", drv && "Kernel Driver", cln && "Smart Cleaner"].filter(Boolean).join(", ")}.</div>`,
+          title: "Confirm Roblox Spoof",
+          subtitle: "Roblox will be closed before updating Roblox-only identifiers & caches",
+          bodyHtml: `<div style="font-size:12.5px;color:var(--fg2);line-height:1.5;">Selected modules: ${[mac && "Roblox Network ID", drv && "Roblox Hardware Profile", cln && "Smart Cleaner"].filter(Boolean).join(", ")}.</div>`,
           footerHtml: `<button type="button" class="btn btn-secondary" id="spoofCancel">Cancel</button><button type="button" class="btn btn-primary" id="spoofConfirm">Start Spoof</button>`,
           onMount(m) {
             m.querySelector("#spoofCancel").addEventListener("click", window.APP.closeModal);
             m.querySelector("#spoofConfirm").addEventListener("click", () => {
               window.APP.closeModal();
-              window.APP.toast("HWID Spoofer", "Spoofing completed cleanly", "success");
-              if (window.SOUNDS) window.SOUNDS.play("success");
+              window.APP.sendHost({ type: "startRobloxSpoof", mac, driver: drv, cleaner: cln });
+              window.APP.toast("Roblox Spoofer", "Applying Roblox-only spoof...", "info");
             });
           }
         });

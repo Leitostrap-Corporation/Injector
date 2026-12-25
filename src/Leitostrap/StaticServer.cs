@@ -46,31 +46,55 @@ public sealed class StaticServer : IDisposable
                 return;
             }
 
-            TcpListener? listener = null;
-            try
+            // Reuse the port from the last run so the WebView2 origin (and with it
+            // every localStorage key) stays identical between launches.
+            var preferred = AppPaths.ReadWebPort();
+            var candidates = new List<int>();
+            if (preferred > 0)
             {
-                listener = new TcpListener(IPAddress.Loopback, 0);
-                listener.Start();
-                var boundListener = listener;
-                _listener = boundListener;
-                Port = ((IPEndPoint)boundListener.LocalEndpoint).Port;
-                var thread = new Thread(() => AcceptLoop(boundListener));
-                thread.IsBackground = true;
-                thread.Name = "Leitostrap.StaticServer";
-                thread.Start();
+                for (var offset = 0; offset < 8; offset++)
+                {
+                    candidates.Add(preferred + offset);
+                }
             }
-            catch
+            candidates.Add(0);
+
+            foreach (var candidate in candidates)
             {
+                TcpListener? listener = null;
                 try
                 {
-                    listener?.Stop();
+                    listener = new TcpListener(IPAddress.Loopback, candidate);
+                    listener.Start();
+                    var boundListener = listener;
+                    _listener = boundListener;
+                    Port = ((IPEndPoint)boundListener.LocalEndpoint).Port;
+                    var thread = new Thread(() => AcceptLoop(boundListener));
+                    thread.IsBackground = true;
+                    thread.Name = "Leitostrap.StaticServer";
+                    thread.Start();
+
+                    // Persist the port we actually got: first run, an ephemeral
+                    // fallback, or the preferred port itself.
+                    if (preferred == 0 || Port == preferred || candidate == 0)
+                    {
+                        try { AppPaths.WriteWebPort(Port); } catch { }
+                    }
+                    return;
                 }
                 catch
                 {
-                }
+                    try
+                    {
+                        listener?.Stop();
+                    }
+                    catch
+                    {
+                    }
 
-                _listener = null;
-                Port = 0;
+                    _listener = null;
+                    Port = 0;
+                }
             }
         }
     }

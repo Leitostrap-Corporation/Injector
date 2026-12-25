@@ -8,12 +8,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Leitostrap</AssemblyName>
     <RootNamespace>Leitostrap</RootNamespace>
-    <Version>8.0.0</Version>
+    <Version>8.1.0</Version>
     <ApplicationIcon>..\..\LeitostrapXMAS.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <AllowedReferenceRelatedFileExtensions>.none</AllowedReferenceRelatedFileExtensions>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -31,11 +32,6 @@
 
   <ItemGroup>
     <Content Include="..\..\web\**\*" LinkBase="web" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="..\..\Native\build\Release\memory.dll" Condition="Exists('..\..\Native\build\Release\memory.dll')" LinkBase="native" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
-    <EmbeddedResource Include="..\..\Native\build\Release\memory.dll" Condition="Exists('..\..\Native\build\Release\memory.dll')" LogicalName="native/memory.dll" />
   </ItemGroup>
 
 </Project>

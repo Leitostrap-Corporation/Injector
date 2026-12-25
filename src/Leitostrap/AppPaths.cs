@@ -168,6 +168,48 @@ public static class AppPaths
         File.WriteAllText(ConfigFile, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 
+    // The UI is served on 127.0.0.1:<port>, and WebView2 keeps localStorage per
+    // origin. A new port on every launch meant a brand new origin (and empty
+    // settings/cosmetics) each time, so the port is persisted and reused.
+    public static int ReadWebPort()
+    {
+        try
+        {
+            if (!File.Exists(ConfigFile)) return 0;
+            var root = JsonNode.Parse(File.ReadAllText(ConfigFile)) as JsonObject;
+            if (root?["webPort"] is not JsonValue value) return 0;
+            if (value.TryGetValue<int>(out var port)) return port is > 0 and < 65536 ? port : 0;
+            if (value.TryGetValue<string>(out var text) && int.TryParse(text, out var parsed)) return parsed is > 0 and < 65536 ? parsed : 0;
+            return 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    public static void WriteWebPort(int port)
+    {
+        if (port <= 0 || port >= 65536) return;
+        Directory.CreateDirectory(InstallRoot);
+        JsonObject? root = null;
+        try
+        {
+            if (File.Exists(ConfigFile))
+            {
+                root = JsonNode.Parse(File.ReadAllText(ConfigFile)) as JsonObject;
+            }
+        }
+        catch
+        {
+            root = null;
+        }
+
+        root ??= new JsonObject();
+        root["webPort"] = port;
+        File.WriteAllText(ConfigFile, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    }
+
     public static JsonObject? ReadDiscordUser()
     {
         try

@@ -248,7 +248,10 @@ window.mountHomeView = function (root, navigateToTab) {
         </div>
 
         <div class="custom-section">
-          <div class="custom-section-title">Advent Calendar (Dec 1 – Dec 25)</div>
+          <div class="custom-section-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span>Advent Calendar (Dec 1 – Dec 25)</span>
+            <button type="button" class="btn btn-primary" id="btnClaimAllAdvent" style="height:26px;padding:0 12px;font-size:11.5px;">${window.I18N ? window.I18N.t("claimAll") : "Claim All"}</button>
+          </div>
           <div class="custom-section-body">
             <div class="advent-strip" id="adventStrip">
               ${window.COSMETICS.ADVENT_REWARDS.map((item) => {
@@ -268,6 +271,26 @@ window.mountHomeView = function (root, navigateToTab) {
                         : `<span class="advent-btn is-wait">Dec ${item.day}</span>`}
                   </div>`;
               }).join("")}
+            </div>
+          </div>
+        </div>
+
+        <div class="custom-section">
+          <div class="custom-section-title">New Year's Eve Exclusive Gift · Dec 31 Only</div>
+          <div class="custom-section-body">
+            <div class="item-row">
+              <div class="item-icon" style="--icon-color:#facc15">${window.ICONS.gift}</div>
+              <div class="item-info">
+                <div class="item-label">New Year Eclipse Bundle (Frame + 2027 Royal Eve Name + 250 Candies)</div>
+                <div class="item-desc">${window.COSMETICS.isDec31Today() ? "Unlocked today only (Dec 31)! Claim your exclusive New Year bundle." : "Available exclusively on December 31."}</div>
+              </div>
+              <div class="item-ctrl">
+                ${st.claimedDec31
+                  ? `<span class="rbx-badge">Claimed</span>`
+                  : window.COSMETICS.isDec31Today()
+                    ? `<button type="button" class="btn btn-primary" id="btnClaimDec31">Claim Gift</button>`
+                    : `<span class="rbx-badge">Dec 31 Only</span>`}
+              </div>
             </div>
           </div>
         </div>
@@ -309,7 +332,7 @@ window.mountHomeView = function (root, navigateToTab) {
               <div class="roulette-track" id="rouletteTrack">
                 ${rouletteItems.map((p, idx) => `
                   <div class="roulette-tile" data-ridx="${idx}" style="--tile-color:${p.color}">
-                    <span class="roulette-rarity">${p.rarity}</span>
+                    <span class="roulette-rarity">${p.rarity}${p.chance ? ` · ${p.chance}%` : ""}</span>
                     <span class="roulette-ico">${p.type === "candy" ? window.ICONS.candy : window.ICONS.sparkles}</span>
                     <span class="roulette-lbl">${p.label}</span>
                   </div>`).join("")}
@@ -478,6 +501,36 @@ window.mountHomeView = function (root, navigateToTab) {
       const adventStrip = body.querySelector("#adventStrip");
       if (adventStrip) window.APP.attachHorizontalSmoothScroll(adventStrip);
 
+      const claimAllBtn = body.querySelector("#btnClaimAllAdvent");
+      if (claimAllBtn) {
+        const curSt = window.COSMETICS.getState();
+        const unlockedUntil = window.COSMETICS.getUnlockedAdventDay ? window.COSMETICS.getUnlockedAdventDay() : 25;
+        const hasPending = window.COSMETICS.ADVENT_REWARDS.some((it) => it.day <= unlockedUntil && !curSt.claimedAdvent.includes(it.day));
+        claimAllBtn.disabled = !hasPending;
+        claimAllBtn.addEventListener("click", () => {
+          const list = window.COSMETICS.claimAllAdventDays();
+          if (list.length > 0) {
+            if (window.SOUNDS) window.SOUNDS.play("success");
+            window.APP.toast("Advent Calendar", `Claimed ${list.length} rewards!`, "success");
+            renderBody(true);
+          } else {
+            window.APP.toast("Advent Calendar", "All available days already claimed", "info");
+          }
+        });
+      }
+
+      const dec31Btn = body.querySelector("#btnClaimDec31");
+      if (dec31Btn) {
+        dec31Btn.addEventListener("click", () => {
+          const res = window.COSMETICS.claimDec31Gift();
+          if (res) {
+            if (window.SOUNDS) window.SOUNDS.play("success");
+            window.APP.toast("Dec 31 Gift Claimed!", `Unlocked ${res.frame}, ${res.name} + ${res.candies} Candies`, "success");
+            renderBody(true);
+          }
+        });
+      }
+
       body.querySelectorAll("[data-claim-day]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const day = Number(btn.dataset.claimDay);
@@ -630,12 +683,20 @@ window.mountHomeView = function (root, navigateToTab) {
     }
   }, 1000);
 
+  window.addEventListener("leito:language-changed", () => {
+    renderBody(true);
+  });
+
   renderBody();
   return {
     openSubtab(id) {
       activeSub = id;
       sidebar.el.querySelectorAll(".sb-item").forEach((b) => b.classList.toggle("is-active", b.dataset.subtab === id));
-      renderBody();
+      window.addEventListener("leito:language-changed", () => {
+    renderBody(true);
+  });
+
+  renderBody();
       sidebar.repositionPill();
     },
     onShow() {

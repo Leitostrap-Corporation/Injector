@@ -73,8 +73,35 @@ window.mountModsView = function (root) {
     { id: "sky", label: t("subSky"), icon: window.ICONS.photo, color: "#5ac8fa" },
     { id: "avatar", label: t("subAvatar"), icon: window.ICONS.user, color: "#bf5af2" },
     { id: "ambient", label: t("subAmbient"), icon: window.ICONS.sparkles, color: "#ff9f0a" },
-    { id: "overlay", label: t("subOverlay"), icon: window.ICONS.squares, color: "#ef4444" }
+    { id: "overlay", label: t("subOverlay"), icon: window.ICONS.squares, color: "#ef4444" },
+    { id: "lagswitch", label: t("lagSwitch") === "lagSwitch" ? "Lag Switch" : t("lagSwitch"), icon: window.ICONS.bolt, color: "#f97316" }
   ];
+
+  let lsCfg = window.APP.getJson("leito_lag_switch", {
+    enabled: false,
+    mode: "toggle",
+    durationMs: 450,
+    infinite: false,
+    allInstances: true,
+    sound: true,
+    hotkeyVk: 0x70,
+    hotkeyName: "F1"
+  });
+  let lsActive = false;
+
+  function syncLagSwitchHost() {
+    window.APP.setJson("leito_lag_switch", lsCfg);
+    window.APP.sendHost({
+      type: "lagSwitchConfig",
+      enabled: Boolean(lsCfg.enabled),
+      mode: lsCfg.mode || "toggle",
+      durationMs: Number(lsCfg.durationMs) || 450,
+      infinite: Boolean(lsCfg.infinite),
+      allInstances: lsCfg.allInstances !== false,
+      hotkeyVk: Number(lsCfg.hotkeyVk) || 0x70
+    });
+  }
+  syncLagSwitchHost();
 
   root.innerHTML = "";
   const sidebar = window.APP.mountSidebar({
@@ -451,23 +478,238 @@ window.mountModsView = function (root) {
       </div>`;
   }
 
-  function maintenanceBanner() {
+  function renderComingSoon(title, desc, icon, color) {
     return `
-      <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:16px;padding:14px 16px;border-radius:14px;background:rgba(255,159,10,0.10);border:1px solid rgba(255,159,10,0.35);">
-        <span style="display:inline-flex;color:#ff9f0a;flex:0 0 auto;">${window.ICONS.bell}</span>
-        <div style="min-width:0;">
-          <div style="font-size:13.5px;font-weight:600;color:#ffb340;margin-bottom:2px;">Maintenance in progress</div>
-          <div style="font-size:12.5px;line-height:1.55;color:var(--fg3);">We're fixing this area — Mods is under maintenance right now, so some options may not respond until it's back.</div>
+      <div class="pane-wrap pane-enter">
+        <h1 class="pane-title">${title}</h1>
+        <div class="custom-section-body" style="padding:36px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <div class="item-icon" style="--icon-color:${color};width:48px;height:48px;border-radius:14px;">${icon}</div>
+          <div style="font-size:16px;font-weight:700;color:var(--fg);">${t("comingSoon") === "comingSoon" ? "Coming Soon" : t("comingSoon")}</div>
+          <div style="font-size:12.5px;color:var(--fg3);max-width:420px;line-height:1.55;">${desc}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderLagSwitchTab() {
+    return `
+      <div class="pane-wrap pane-enter">
+        <h1 class="pane-title">Lag Switch</h1>
+        <div class="custom-section">
+          <div class="custom-section-title" style="display:flex;align-items:center;justify-content:space-between;">
+            <span>Process Freeze Control</span>
+            <span class="ls-badge${lsActive ? " is-frozen" : ""}" id="lsBadge">${lsActive ? "FROZEN" : (lsCfg.enabled ? "ARMED" : "OFF")}</span>
+          </div>
+          <div class="custom-section-body">
+            <div class="item-row is-clickable" id="lsRowEnabled">
+              <div class="item-icon" style="--icon-color:#f97316">${window.ICONS.bolt}</div>
+              <div class="item-info">
+                <div class="item-label">Enable Lag Switch</div>
+                <div class="item-desc">Freeze and unfreeze RobloxPlayerBeta cleanly via hotkey or button</div>
+              </div>
+              <div class="item-ctrl"><button type="button" class="switch${lsCfg.enabled ? " is-on" : ""}" id="lsSwEnabled"></button></div>
+            </div>
+            <div class="item-row">
+              <div class="item-icon" style="--icon-color:#f59e0b">${window.ICONS.key}</div>
+              <div class="item-info">
+                <div class="item-label">Trigger Hotkey</div>
+                <div class="item-desc">Click and press any key to bind Lag Switch</div>
+              </div>
+              <div class="item-ctrl" style="gap:8px;">
+                <button type="button" class="kb-pill" id="lsHotkeyBtn">${lsCfg.hotkeyName || "F1"}</button>
+                <button type="button" class="btn btn-secondary" id="lsManualBtn">${lsActive ? "Unfreeze Roblox" : "Freeze Roblox"}</button>
+              </div>
+            </div>
+            <div class="item-row">
+              <div class="item-icon" style="--icon-color:#5ac8fa">${window.ICONS.adjustments}</div>
+              <div class="item-info">
+                <div class="item-label">Activation Mode</div>
+                <div class="item-desc">Toggle freezes for the selected duration (or ∞); Hold freezes while key is held</div>
+              </div>
+              <div class="item-ctrl">
+                <div class="seg-group" id="lsModeGroup">
+                  <button type="button" class="seg-btn${lsCfg.mode !== "hold" ? " is-on" : ""}" data-ls-mode="toggle">Toggle</button>
+                  <button type="button" class="seg-btn${lsCfg.mode === "hold" ? " is-on" : ""}" data-ls-mode="hold">Hold</button>
+                </div>
+              </div>
+            </div>
+            <div class="item-row" id="lsDurRow" ${lsCfg.mode === "hold" ? "hidden" : ""}>
+              <div class="item-icon" style="--icon-color:#ef4444">${window.ICONS.clock}</div>
+              <div class="item-info">
+                <div class="item-label">Freeze Duration (ms)</div>
+                <div class="item-desc">Adjust duration up to 1000 ms, or enable Infinite (∞)</div>
+              </div>
+              <div class="item-ctrl" style="gap:10px;">
+                <input type="range" class="srange" id="lsDurRange" min="50" max="1000" step="25" value="${lsCfg.durationMs || 450}" ${lsCfg.infinite ? "disabled" : ""}>
+                <span class="range-val" id="lsDurVal">${lsCfg.infinite ? "∞" : ((lsCfg.durationMs || 450) + " ms")}</span>
+              </div>
+            </div>
+            <div class="item-row is-clickable" id="lsRowInf" ${lsCfg.mode === "hold" ? "hidden" : ""}>
+              <div class="item-icon" style="--icon-color:#bf5af2">${window.ICONS.sparkles}</div>
+              <div class="item-info">
+                <div class="item-label">Infinite Duration (∞)</div>
+                <div class="item-desc">Stay frozen until you press the hotkey again</div>
+              </div>
+              <div class="item-ctrl"><button type="button" class="switch${lsCfg.infinite ? " is-on" : ""}" id="lsSwInf"></button></div>
+            </div>
+            <div class="item-row is-clickable" id="lsRowAll">
+              <div class="item-icon" style="--icon-color:#30d158">${window.ICONS.squares}</div>
+              <div class="item-info">
+                <div class="item-label">All Roblox Instances</div>
+                <div class="item-desc">Freeze every running RobloxPlayerBeta process at once</div>
+              </div>
+              <div class="item-ctrl"><button type="button" class="switch${lsCfg.allInstances !== false ? " is-on" : ""}" id="lsSwAll"></button></div>
+            </div>
+            <div class="item-row is-clickable" id="lsRowSound">
+              <div class="item-icon" style="--icon-color:#64d2ff">${window.ICONS.musicalNote}</div>
+              <div class="item-info">
+                <div class="item-label">Sound Feedback</div>
+                <div class="item-desc">Play a subtle sound when Lag Switch activates or releases</div>
+              </div>
+              <div class="item-ctrl"><button type="button" class="switch${lsCfg.sound !== false ? " is-on" : ""}" id="lsSwSound"></button></div>
+            </div>
+            <div class="item-row">
+              <div class="item-icon" style="--icon-color:#facc15">${window.ICONS.flag}</div>
+              <div class="item-info">
+                <div class="item-label">Lag Switch FFlag</div>
+                <div class="item-desc">Add DFIntMaxMissedWorldStepsRemembered = 1000 to FFlag Editor</div>
+              </div>
+              <div class="item-ctrl">
+                <button type="button" class="btn btn-primary" id="lsAddFFlagBtn">Add FFlag</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>`;
   }
 
   function renderBody() {
-    const banner = maintenanceBanner();
-    if (activeSub === "sky") body.innerHTML = banner + renderSkyTab();
-    else if (activeSub === "avatar") body.innerHTML = banner + renderAvatarTab();
-    else if (activeSub === "ambient") body.innerHTML = banner + renderAmbientTab();
-    else body.innerHTML = banner + renderOverlayTab();
+    if (activeSub === "sky") {
+      body.innerHTML = renderComingSoon(t("subSky"), "Custom Skyboxes & shaders are coming soon in a future update.", window.ICONS.photo, "#5ac8fa");
+      return;
+    }
+    if (activeSub === "avatar") {
+      body.innerHTML = renderComingSoon(t("subAvatar"), "Custom Avatar modifications are coming soon in a future update.", window.ICONS.user, "#bf5af2");
+      return;
+    }
+    if (activeSub === "ambient") {
+      body.innerHTML = renderComingSoon(t("subAmbient"), "Custom Ambient, Weather & Fog presets are coming soon in a future update.", window.ICONS.sparkles, "#ff9f0a");
+      return;
+    }
+    if (activeSub === "lagswitch") {
+      body.innerHTML = renderLagSwitchTab();
+      const swEn = body.querySelector("#lsSwEnabled");
+      const rowEn = body.querySelector("#lsRowEnabled");
+      const hkBtn = body.querySelector("#lsHotkeyBtn");
+      const manBtn = body.querySelector("#lsManualBtn");
+      const durRange = body.querySelector("#lsDurRange");
+      const durVal = body.querySelector("#lsDurVal");
+      const durRow = body.querySelector("#lsDurRow");
+      const rowInf = body.querySelector("#lsRowInf");
+      const swInf = body.querySelector("#lsSwInf");
+      const rowAll = body.querySelector("#lsRowAll");
+      const swAll = body.querySelector("#lsSwAll");
+      const rowSnd = body.querySelector("#lsRowSound");
+      const swSnd = body.querySelector("#lsSwSound");
+      const badge = body.querySelector("#lsBadge");
+
+      const refreshBadge = () => {
+        if (badge) {
+          badge.textContent = lsActive ? "FROZEN" : (lsCfg.enabled ? "ARMED" : "OFF");
+          badge.classList.toggle("is-frozen", lsActive);
+        }
+        if (manBtn) manBtn.textContent = lsActive ? "Unfreeze Roblox" : "Freeze Roblox";
+      };
+
+      if (rowEn && swEn) {
+        rowEn.addEventListener("click", () => {
+          lsCfg.enabled = !lsCfg.enabled;
+          swEn.classList.toggle("is-on", lsCfg.enabled);
+          syncLagSwitchHost();
+          refreshBadge();
+        });
+      }
+      if (hkBtn) {
+        hkBtn.addEventListener("click", () => {
+          hkBtn.textContent = "Press key...";
+          const onKey = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            window.removeEventListener("keydown", onKey, true);
+            if (ev.key === "Escape") { hkBtn.textContent = lsCfg.hotkeyName || "F1"; return; }
+            lsCfg.hotkeyVk = ev.keyCode || 0x70;
+            lsCfg.hotkeyName = ev.code || ev.key || "F1";
+            hkBtn.textContent = lsCfg.hotkeyName;
+            syncLagSwitchHost();
+          };
+          window.addEventListener("keydown", onKey, true);
+        });
+      }
+      if (manBtn) {
+        manBtn.addEventListener("click", () => {
+          window.APP.sendHost({ type: "lagSwitchTrigger", freeze: !lsActive });
+        });
+      }
+      body.querySelectorAll("[data-ls-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          lsCfg.mode = btn.dataset.lsMode;
+          body.querySelectorAll("[data-ls-mode]").forEach((b) => b.classList.toggle("is-on", b === btn));
+          if (durRow) durRow.hidden = lsCfg.mode === "hold";
+          if (rowInf) rowInf.hidden = lsCfg.mode === "hold";
+          syncLagSwitchHost();
+        });
+      });
+      if (durRange) {
+        durRange.addEventListener("input", () => {
+          lsCfg.durationMs = Number(durRange.value) || 450;
+          if (durVal) durVal.textContent = lsCfg.infinite ? "∞" : `${lsCfg.durationMs} ms`;
+          syncLagSwitchHost();
+        });
+      }
+      if (rowInf && swInf) {
+        rowInf.addEventListener("click", () => {
+          lsCfg.infinite = !lsCfg.infinite;
+          swInf.classList.toggle("is-on", lsCfg.infinite);
+          if (durRange) durRange.disabled = lsCfg.infinite;
+          if (durVal) durVal.textContent = lsCfg.infinite ? "∞" : `${lsCfg.durationMs} ms`;
+          syncLagSwitchHost();
+        });
+      }
+      if (rowAll && swAll) {
+        rowAll.addEventListener("click", () => {
+          lsCfg.allInstances = lsCfg.allInstances === false;
+          swAll.classList.toggle("is-on", lsCfg.allInstances);
+          syncLagSwitchHost();
+        });
+      }
+      if (rowSnd && swSnd) {
+        rowSnd.addEventListener("click", () => {
+          lsCfg.sound = lsCfg.sound === false;
+          swSnd.classList.toggle("is-on", lsCfg.sound);
+          window.APP.setJson("leito_lag_switch", lsCfg);
+        });
+      }
+      const addFfBtn = body.querySelector("#lsAddFFlagBtn");
+      if (addFfBtn) {
+        addFfBtn.addEventListener("click", () => {
+          const files = window.APP.getJson("leito_editor_files", { FFlags: { "FFlag-1.json": "{\n}" }, Presets: {} });
+          if (!files.FFlags || typeof files.FFlags !== "object") files.FFlags = { "FFlag-1.json": "{\n}" };
+          const key = files.FFlags["FFlag-1.json"] != null ? "FFlag-1.json" : (Object.keys(files.FFlags)[0] || "FFlag-1.json");
+          let obj = {};
+          try { obj = JSON.parse(files.FFlags[key] || "{}"); } catch { obj = {}; }
+          obj.DFIntMaxMissedWorldStepsRemembered = "1000";
+          files.FFlags[key] = JSON.stringify(obj, null, 2);
+          window.APP.setJson("leito_editor_files", files);
+          window.APP.sendHost({ type: "saveEditorFiles", files });
+          window.APP.notifyFFlagsChanged();
+          window.APP.syncClientSettingsToHost();
+          window.dispatchEvent(new CustomEvent("leito:editor-reload"));
+          if (window.SOUNDS) window.SOUNDS.play("success");
+          window.APP.toast("Lag Switch FFlag", "Added DFIntMaxMissedWorldStepsRemembered: 1000", "success");
+        });
+      }
+      return;
+    }
+    body.innerHTML = renderOverlayTab();
 
     if (activeSub === "sky") {
       const rst = body.querySelector("#resetSkyBtn");
@@ -738,8 +980,18 @@ window.mountModsView = function (root) {
     }
   }
 
-  renderBody();
-  return {
+    renderBody();
+    window.addEventListener("leito:lag-switch-state", (e) => {
+      lsActive = Boolean(e.detail);
+      if (activeSub === "lagswitch") renderBody();
+      if (lsCfg.sound !== false && window.SOUNDS) {
+        window.SOUNDS.play(lsActive ? "toggleOn" : "toggleOff");
+      }
+    });
+    window.addEventListener("leito:language-changed", () => {
+      renderBody();
+    });
+    return {
     onShow() {
       sidebar.repositionPill();
     }

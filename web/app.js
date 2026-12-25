@@ -480,7 +480,10 @@ if (host) {
     if (!data) return;
     if (data.type === "windowState") setMaximized(Boolean(data.maximized));
     if (data.type === "robloxVersion") window.APP.setRobloxVersion(data.version);
-    if (data.type === "robloxVersionsInfo") window.APP.setRobloxVersionsInfo(data);
+    if (data.type === "robloxVersionsInfo") {
+      window.APP.setRobloxVersionsInfo(data);
+      markBootStep("versions", "Loaded Roblox builds...");
+    }
     if (data.type === "robloxLaunchResult") {
       if (data.success) {
         if (window.SOUNDS) window.SOUNDS.play("success");
@@ -489,14 +492,25 @@ if (host) {
         window.APP.toast("Roblox Not Found", data.error || "Install Roblox first to launch", "warning");
       }
     }
-    if (data.type === "leaderboardData") window.APP.setLeaderboardData(data);
+    if (data.type === "leaderboardData") {
+      window.APP.setLeaderboardData(data);
+      markBootStep("leaderboard", "Synced leaderboard...");
+    }
     if (data.type === "globalClock" && window.COSMETICS) window.COSMETICS.setGlobalClock(data.clock);
-    if (data.type === "supabaseUserState" && window.COSMETICS) window.COSMETICS.hydrateFromSupabase(data.userState);
+    if (data.type === "supabaseUserState" && window.COSMETICS) {
+      // Hydrate first, then release the sync gate — the other way around would
+      // push the empty local state before the server answer is merged in.
+      window.COSMETICS.hydrateFromSupabase(data.userState);
+      window.COSMETICS.markHydrated();
+    }
     if (data.type === "robloxInstallResult") {
       if (data.success) window.APP.toast("Roblox Installer", "Roblox installer launched", "success");
       else window.APP.toast("Roblox Installer", data.error || "Download failed", "warning");
     }
-    if (data.type === "offsetsFFlags") window.APP.setOffsetsData(data);
+    if (data.type === "offsetsFFlags") {
+      window.APP.setOffsetsData(data);
+      markBootStep("offsets", "Loaded offsets database...");
+    }
     if (data.type === "uncapFpsResult") {
       if (data.ok) {
         if (window.SOUNDS) window.SOUNDS.play("success");
@@ -522,12 +536,32 @@ if (host) {
       } else if (data.state === "closed") {
         window.APP.toast("wait... roblox closed", "flags are on disk — reopening Roblox to apply them", "info");
       } else if (data.state === "launched") {
+        window.APP.toast("Roblox opened", "applying FFlags with the memory method...", "info");
+      } else if (data.state === "applying") {
+        window.APP.toast("Applying FFlags", "writing flags into Roblox — this can take a moment", "info");
+      } else if (data.state === "applied") {
         if (window.SOUNDS) window.SOUNDS.play("success");
-        window.APP.toast("roblox opened and applying fflag", "memory method attached, watchdog holding the flags", "success");
+        window.APP.toast("FFlags applied", `${data.applied}/${data.total} flags written; watchdog ${data.watchdog ? "active" : "inactive"}`, "success");
+      } else if (data.state === "failed") {
+        window.APP.toast("FFlags not applied", `${data.applied || 0}/${data.total || 0} flags written; ${data.status || "see memory log"}`, "warning");
       }
     }
-    if (data.type === "communityFFlags") window.APP.setCommunityFFlags(data.rows);
+    if (data.type === "communityFFlags") {
+      window.APP.setCommunityFFlags(data.rows);
+      markBootStep("community", "Ready");
+    }
     if (data.type === "trackedGames") window.APP.setTrackedGamesData(data);
+    if (data.type === "robloxSpoofResult") {
+      if (data.ok) {
+        if (window.SOUNDS) window.SOUNDS.play("success");
+        window.APP.toast("Roblox Spoofer", data.summary || "Roblox identifiers spoofed", "success");
+      } else {
+        window.APP.toast("Roblox Spoofer", data.summary || "Spoof failed", "warning");
+      }
+    }
+    if (data.type === "lagSwitchState") {
+      window.dispatchEvent(new CustomEvent("leito:lag-switch-state", { detail: Boolean(data.active) }));
+    }
     if (data.type === "discordUser") {
       if (data.user && data.user.id) {
         saveAccount({
@@ -596,17 +630,54 @@ if (savedLanguage) {
   }
 }
 
-if (window.I18N) window.I18N.applyDomTranslations();
+const startupLoader = document.getElementById("startupLoader");
+const slBarFill = document.getElementById("slBarFill");
+const slStatus = document.getElementById("slStatus");
+const bootSteps = { versions: false, offsets: false, community: false, leaderboard: false };
+let bootFinished = false;
+const bootStartAt = performance.now();
 
-if (savedLanguage && isAuthed) {
-  revealApp();
-} else if (savedLanguage && !isAuthed) {
-  showAuthGate();
-} else {
-  onboard.hidden = false;
-  if (onboardFooter) onboardFooter.hidden = false;
-  finish.hidden = false;
+function finishBootLoader() {
+  if (bootFinished) return;
+  bootFinished = true;
+  if (slBarFill) slBarFill.style.width = "100%";
+  if (slStatus) slStatus.textContent = "Ready";
+
+  const showTarget = () => {
+    if (savedLanguage && isAuthed) {
+      revealApp();
+    } else if (savedLanguage && !isAuthed) {
+      showAuthGate();
+    } else {
+      onboard.hidden = false;
+      if (onboardFooter) onboardFooter.hidden = false;
+      finish.hidden = false;
+    }
+    if (startupLoader) {
+      startupLoader.classList.add("is-done");
+      setTimeout(() => { startupLoader.hidden = true; }, 440);
+    }
+  };
+
+  const elapsed = performance.now() - bootStartAt;
+  const minLogoAnim = 900;
+  if (elapsed < minLogoAnim) setTimeout(showTarget, minLogoAnim - elapsed);
+  else showTarget();
 }
+
+function markBootStep(step, label) {
+  if (bootFinished) return;
+  if (step in bootSteps) bootSteps[step] = true;
+  const doneCount = Object.values(bootSteps).filter(Boolean).length;
+  const pct = Math.min(96, 18 + Math.round((doneCount / 4) * 78));
+  if (slBarFill) slBarFill.style.width = `${pct}%`;
+  if (slStatus && label) slStatus.textContent = label;
+  if (doneCount >= 4) finishBootLoader();
+}
+
+setTimeout(finishBootLoader, 5000);
+
+if (window.I18N) window.I18N.applyDomTranslations();
 
 window.APP.sendHost({ type: "ready" });
 window.APP.pushModStateToHost();
@@ -667,7 +738,14 @@ function renderAccountHeader() {
 
 window.addEventListener("leito:cosmetics-changed", renderAccountHeader);
 window.addEventListener("leito:language-changed", () => {
+  if (window.I18N) window.I18N.applyDomTranslations();
   renderAccountHeader();
+  renderAccMenu();
+  if (viewsMounted) {
+    viewsMounted = false;
+    mountAllViews();
+    switchTab(activeTab);
+  }
   if (!tabs.hidden) {
     measureTabLabels();
     kickRailFollow(960);

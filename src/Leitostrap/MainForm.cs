@@ -23,14 +23,16 @@ public sealed class MainForm : Form
     private const string DiscordRedirectUri = "http://127.0.0.1:48155/callback";
     private const string OffsetsHppUrl = "https://offsets-leitos.netlify.app/Latest%20Offsets-FFlags%20(Overview)/FFlags.hpp";
     private const string OffsetsArchiveBaseUrl = "https://offsets-leitos.netlify.app/Version%20Offsets-FFlags%20(Archive)/";
-    private const string SupabaseUrl = "https://YOUR_PROJECT.supabase.co";
-    private const string SupabaseKey = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+    private const string SupabaseUrl = "https://YOUR_PROJECT_ID.supabase.co";
+    private const string SupabaseKey = "sb_publishable_YOUR_PUBLISHABLE_KEY";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     private int cornerRadius = 12;
     private readonly StaticServer server;
     private readonly WebView2 webView;
     private readonly DiscordRpcService discordRpc = new();
+    private readonly MemoryFFlagsService memoryService = new();
+    private readonly LagSwitchService lagSwitch = new();
     private readonly OverlayForm overlayForm = new();
     private readonly NotifyIcon trayIcon;
     private readonly TrayMenuForm trayMenu;
@@ -81,6 +83,8 @@ public sealed class MainForm : Form
     {
         this.server = server;
         overlayForm.SetPort(server.Port);
+        overlayForm.SetMemoryService(memoryService);
+        lagSwitch.StateChanged += active => PostWebJson(new { type = "lagSwitchState", active });
         Text = "Leitostrap";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
@@ -147,6 +151,8 @@ public sealed class MainForm : Form
             {
                 e.Cancel = true;
                 Hide();
+                try { nativeLogTimer?.Stop(); } catch { }
+                try { GC.Collect(1, GCCollectionMode.Optimized); } catch { }
                 return;
             }
             try { trayMenu.Hide(); } catch { }
@@ -159,6 +165,8 @@ public sealed class MainForm : Form
             try { trayIcon.Visible = false; trayIcon.Dispose(); } catch { }
             try { trayMenu.Dispose(); } catch { }
             try { trackerTimer?.Stop(); trackerTimer?.Dispose(); } catch { }
+            try { lagSwitch.Dispose(); } catch { }
+            try { memoryService.Dispose(); } catch { }
             try { discordRpc.Dispose(); } catch { }
             try { overlayForm.Dispose(); } catch { }
             try { server.Dispose(); } catch { }
@@ -176,7 +184,16 @@ public sealed class MainForm : Form
             webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
             webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
             webView.CoreWebView2.Settings.IsZoomControlEnabled = false;
+            webView.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            webView.CoreWebView2.Settings.IsSwipeNavigationEnabled = false;
+            webView.CoreWebView2.Settings.IsGeneralAutofillEnabled = false;
+            webView.CoreWebView2.Settings.IsPasswordAutosaveEnabled = false;
             webView.CoreWebView2.WebMessageReceived += OnWebMessage;
+            webView.CoreWebView2.ProcessFailed += OnWebViewProcessFailed;
+            webView.CoreWebView2.NavigationCompleted += (_, args) =>
+            {
+                if (args.IsSuccess) webReloadAttempts = 0;
+            };
             var language = ReadSavedLanguage();
             var discordUser = AppPaths.ReadDiscordUser();
             var isAuthed = discordUser != null && !string.IsNullOrWhiteSpace(discordUser["id"]?.GetValue<string>());
@@ -195,6 +212,30 @@ public sealed class MainForm : Form
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
             Application.Exit();
+        }
+    }
+
+    // A renderer OOM/kill (a 2000+ FFlag import used to cause one) leaves the
+    // window permanently blank: with no handler nothing ever navigates again.
+    // Reload a few times instead of dying silently, and reset once a load
+    // succeeds so the recovery budget never runs out during a session.
+    private int webReloadAttempts;
+
+    private void OnWebViewProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        try
+        {
+            if (IsDisposed || Disposing || !IsHandleCreated) return;
+            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) return;
+            if (webReloadAttempts >= 3) return;
+            webReloadAttempts++;
+            BeginInvoke(new Action(() =>
+            {
+                try { webView.Reload(); } catch { }
+            }));
+        }
+        catch
+        {
         }
     }
 
@@ -235,7 +276,6 @@ public sealed class MainForm : Form
                     BeginDrag();
                     break;
                 case "ready":
-                    NativeBridge.EnsureNativeDeployed();
                     SendWindowState();
                     SendSavedDiscordUser();
                     SendEditorFilesSnapshot();
@@ -325,8 +365,24 @@ public sealed class MainForm : Form
                         if (!string.IsNullOrWhiteSpace(syncedFlags))
                         {
                             pendingFflagsJson = syncedFlags;
-                            NativeBridge.StageInProcessFlags(syncedFlags);
                         }
+                    }
+                    break;
+                case "lagSwitchConfig":
+                    {
+                        var lsEn = root.TryGetProperty("enabled", out var lsEnEl) && lsEnEl.ValueKind == JsonValueKind.True;
+                        var lsMode = root.TryGetProperty("mode", out var lsModeEl) ? lsModeEl.GetString() ?? "toggle" : "toggle";
+                        var lsMs = root.TryGetProperty("durationMs", out var lsMsEl) && lsMsEl.TryGetInt32(out var msVal) ? msVal : 450;
+                        var lsInf = root.TryGetProperty("infinite", out var lsInfEl) && lsInfEl.ValueKind == JsonValueKind.True;
+                        var lsAll = !root.TryGetProperty("allInstances", out var lsAllEl) || lsAllEl.ValueKind == JsonValueKind.True;
+                        var lsVk = root.TryGetProperty("hotkeyVk", out var lsVkEl) && lsVkEl.TryGetInt32(out var vkVal) ? vkVal : 0x70;
+                        lagSwitch.UpdateConfig(lsEn, lsMode, lsMs, lsInf, lsAll, lsVk);
+                    }
+                    break;
+                case "lagSwitchTrigger":
+                    {
+                        var freeze = root.TryGetProperty("freeze", out var frEl) && frEl.ValueKind == JsonValueKind.True;
+                        lagSwitch.TriggerManual(freeze);
                     }
                     break;
                 case "applyFFlagsFlow":
@@ -1064,7 +1120,7 @@ public sealed class MainForm : Form
             BeginInvoke(() =>
             {
                 if (IsDisposed || Disposing) return;
-                overlayForm.SetExternalContext(currentPlayingGameName, isRobloxOpen);
+                overlayForm.SetExternalContext(currentPlayingGameName, currentPlayingGameThumb, isRobloxOpen);
                 RefreshDiscordRpc();
                 var core = webView.CoreWebView2;
                 if (core == null) return;
@@ -1183,18 +1239,102 @@ public sealed class MainForm : Form
         }
     }
 
+    // Roblox lands in a different root depending on how it was installed (the
+    // current bootstrapper uses Program Files, older ones LocalAppData) and a
+    // machine can hold both at once — search every known root instead of
+    // assuming one, or an installed build never shows up in the list and
+    // StartRobloxProcess silently falls back to the protocol handler.
+    private static List<string> GetRobloxVersionsRoots()
+    {
+        var roots = new List<string>();
+
+        void Add(string? candidate)
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) return;
+            try
+            {
+                var full = Path.GetFullPath(candidate);
+                if (Directory.Exists(full) &&
+                    !roots.Any(r => string.Equals(r, full, StringComparison.OrdinalIgnoreCase)))
+                {
+                    roots.Add(full);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "Versions"));
+        Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Roblox", "Versions"));
+        Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Roblox", "Versions"));
+
+        // Whatever is running right now may live in a root we don't know about.
+        try
+        {
+            foreach (var p in Process.GetProcessesByName("RobloxPlayerBeta"))
+            {
+                try
+                {
+                    var exe = p.MainModule?.FileName;
+                    if (!string.IsNullOrEmpty(exe))
+                    {
+                        Add(Path.GetDirectoryName(Path.GetDirectoryName(exe)));
+                    }
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    p.Dispose();
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        return roots;
+    }
+
+    private static HashSet<string> GetRunningRobloxVersionIds()
+    {
+        var running = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var p in Process.GetProcessesByName("RobloxPlayerBeta"))
+            {
+                try
+                {
+                    var exe = p.MainModule?.FileName;
+                    var folder = exe == null ? null : Path.GetDirectoryName(exe);
+                    if (!string.IsNullOrEmpty(folder))
+                    {
+                        running.Add(Path.GetFileName(folder));
+                    }
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    p.Dispose();
+                }
+            }
+        }
+        catch
+        {
+        }
+        return running;
+    }
+
     private static List<(string VersionId, string ExePath, string FileVersion, string ModifiedUtc)> FindInstalledRobloxBuilds()
     {
-        var list = new List<(string, string, string, string)>();
-        var roots = new[]
-        {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "Versions"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Roblox", "Versions")
-        };
+        var list = new List<(string VersionId, string ExePath, string FileVersion, string ModifiedUtc)>();
 
-        foreach (var r in roots)
+        foreach (var r in GetRobloxVersionsRoots())
         {
-            if (!Directory.Exists(r)) continue;
             try
             {
                 foreach (var dir in Directory.GetDirectories(r))
@@ -1202,20 +1342,26 @@ public sealed class MainForm : Form
                     var exe = Path.Combine(dir, "RobloxPlayerBeta.exe");
                     if (!File.Exists(exe)) continue;
                     var verId = Path.GetFileName(dir);
+                    if (list.Any(x => string.Equals(x.VersionId, verId, StringComparison.OrdinalIgnoreCase))) continue;
                     var fvi = FileVersionInfo.GetVersionInfo(exe);
                     var fver = !string.IsNullOrWhiteSpace(fvi.ProductVersion) ? fvi.ProductVersion : (fvi.FileVersion ?? "");
                     var modUtc = Directory.GetLastWriteTimeUtc(dir).ToString("o");
-                    if (!list.Any(x => string.Equals(x.Item1, verId, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        list.Add((verId, exe, fver, modUtc));
-                    }
+                    list.Add((verId, exe, fver, modUtc));
                 }
             }
             catch
             {
             }
         }
-        return list;
+
+        // Several roots can hold builds simultaneously: put the one Roblox is
+        // actually running first and the rest newest-first, so the stale
+        // LocalAppData copy never shadows the current install.
+        var running = GetRunningRobloxVersionIds();
+        return list
+            .OrderByDescending(b => running.Contains(b.VersionId))
+            .ThenByDescending(b => b.ModifiedUtc, StringComparer.Ordinal)
+            .ToList();
     }
 
     // UnCap Fps: the limit the player picks is written straight into Roblox's
@@ -1423,8 +1569,10 @@ public sealed class MainForm : Form
 
             foreach (var pid in targets)
             {
-                await ApplyMemoryMethodToPidAsync(pid, pendingFflagsJson);
-                autoAppliedPids.Add(pid);
+                if (await ApplyMemoryMethodToPidAsync(pid, pendingFflagsJson))
+                {
+                    autoAppliedPids.Add(pid);
+                }
                 if (settingSequentialApply && targets.Count > 1)
                 {
                     await Task.Delay(400);
@@ -1500,7 +1648,6 @@ public sealed class MainForm : Form
     {
         if (string.IsNullOrWhiteSpace(fflagsJson)) return;
         pendingFflagsJson = fflagsJson;
-        NativeBridge.StageInProcessFlags(fflagsJson);
 
         if (!IsRobloxRunning())
         {
@@ -1555,8 +1702,10 @@ public sealed class MainForm : Form
         var targets = settingApplyAllInstances ? pids : pids.Take(1).ToList();
         foreach (var pid in targets)
         {
-            await ApplyMemoryMethodToPidAsync(pid, fflagsJson);
-            autoAppliedPids.Add(pid);
+            if (await ApplyMemoryMethodToPidAsync(pid, fflagsJson))
+            {
+                autoAppliedPids.Add(pid);
+            }
             if (settingSequentialApply && targets.Count > 1)
             {
                 await Task.Delay(350);
@@ -1564,36 +1713,73 @@ public sealed class MainForm : Form
         }
     }
 
-    private async Task ApplyMemoryMethodToPidAsync(int pid, string fflagsJson)
+    private static int CountFflags(string fflagsJson)
     {
-        if (!NativeBridge.MemoryAvailable()) return;
+        try
+        {
+            using var doc = JsonDocument.Parse(fflagsJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return 0;
+            var count = 0;
+            foreach (var _ in doc.RootElement.EnumerateObject()) count++;
+            return count;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private async Task<bool> ApplyMemoryMethodToPidAsync(int pid, string fflagsJson)
+    {
         await memoryGate.WaitAsync();
         try
         {
-            NativeBridge.MemoryInitialize();
-
-            var maxAttempts = Math.Max(6, Math.Clamp(settingApplyTimeoutSec, 3, 60) * 2);
-            var attached = false;
-            for (var i = 0; i < maxAttempts; i++)
+            PostWebJson(new { type = "fflagApplyStatus", state = "applying" });
+            var outcome = await Task.Run(() =>
             {
-                var ok = pid > 0 ? NativeBridge.MemoryAttachPid(pid) : NativeBridge.MemoryAttach();
-                if (ok == 1)
+                var attempts = Math.Max(6, Math.Clamp(settingApplyTimeoutSec, 3, 60) * 2);
+                var attached = false;
+                for (var i = 0; i < attempts; i++)
                 {
-                    attached = true;
-                    break;
+                    if (memoryService.Attach(pid))
+                    {
+                        attached = true;
+                        break;
+                    }
+                    System.Threading.Thread.Sleep(500);
                 }
-                await Task.Delay(500);
-            }
-            if (!attached) return;
+                if (!attached)
+                {
+                    return (Attached: false, Applied: 0, Failed: 0, Version: "");
+                }
 
-            NativeBridge.MemoryApplyFlags(fflagsJson);
-            NativeBridge.MemoryStartWatchdog(fflagsJson);
+                var (applied, failed) = memoryService.ApplyFlagsJson(fflagsJson);
+                memoryService.StartWatchdog(fflagsJson);
+                return (Attached: true, Applied: applied, Failed: failed, Version: memoryService.AttachedVersion);
+            });
+
+            if (!outcome.Attached) return false;
+
+            var total = CountFflags(fflagsJson);
+            var allApplied = total > 0 && outcome.Applied > 0;
+
+            PostWebJson(new
+            {
+                type = "fflagApplyStatus",
+                state = allApplied ? "applied" : "failed",
+                applied = outcome.Applied,
+                total,
+                watchdog = true,
+                status = string.IsNullOrEmpty(outcome.Version) ? "attached" : outcome.Version
+            });
+
+            return outcome.Applied > 0;
         }
         finally
         {
             memoryGate.Release();
+            if (!IsDisposed && !Disposing) BeginInvoke(() => PollAndSendNativeLogs(true));
         }
-        BeginInvoke(() => PollAndSendNativeLogs(true));
     }
 
     private async Task OnRobloxOpenedAsync()
@@ -1670,7 +1856,6 @@ public sealed class MainForm : Form
         if (!string.IsNullOrWhiteSpace(fflagsJson))
         {
             pendingFflagsJson = fflagsJson;
-            NativeBridge.StageInProcessFlags(fflagsJson);
         }
 
         var (launched, versionId, err) = StartRobloxProcess(targetVersionId);
@@ -1693,17 +1878,24 @@ public sealed class MainForm : Form
     private static void UninstallRobloxVersion(string versionId)
     {
         if (string.IsNullOrWhiteSpace(versionId)) return;
-        try
+        var name = Path.GetFileName(versionId);
+        if (string.IsNullOrEmpty(name)) return;
+
+        // The version list spans every install root, so removal has to as well:
+        // otherwise the entry reappears on the next refresh and looks broken.
+        foreach (var root in GetRobloxVersionsRoots())
         {
-            var localVersions = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "Versions");
-            var dir = Path.Combine(localVersions, Path.GetFileName(versionId));
-            if (Directory.Exists(dir) && File.Exists(Path.Combine(dir, "RobloxPlayerBeta.exe")))
+            try
             {
-                Directory.Delete(dir, true);
+                var dir = Path.Combine(root, name);
+                if (Directory.Exists(dir) && File.Exists(Path.Combine(dir, "RobloxPlayerBeta.exe")))
+                {
+                    Directory.Delete(dir, true);
+                }
             }
-        }
-        catch
-        {
+            catch
+            {
+            }
         }
     }
 
@@ -1958,30 +2150,48 @@ public sealed class MainForm : Form
                 ["username"] = root.TryGetProperty("username", out var unEl) ? unEl.GetString() ?? "" : "",
                 ["global_name"] = root.TryGetProperty("globalName", out var gnEl) ? gnEl.GetString() ?? "" : "",
                 ["avatar_url"] = root.TryGetProperty("avatarUrl", out var avEl) ? avEl.GetString() ?? "" : "",
-                ["equipped_frame"] = root.TryGetProperty("frame", out var frEl) ? frEl.GetString() ?? "none" : "none",
-                ["equipped_name_style"] = root.TryGetProperty("nameStyle", out var nsEl) ? nsEl.GetString() ?? "none" : "none",
-                ["total_minutes"] = root.TryGetProperty("totalMinutesExact", out var tme) && tme.TryGetDouble(out var tmd) ? tmd : (root.TryGetProperty("totalMinutes", out var tmEl) && tmEl.TryGetDouble(out var tm) ? tm : 0),
-                ["today_minutes"] = root.TryGetProperty("todayMinutesExact", out var tde) && tde.TryGetDouble(out var tdd) ? tdd : (root.TryGetProperty("todayMinutes", out var tdEl) && tdEl.TryGetDouble(out var td) ? td : 0),
-                ["weekly_minutes"] = root.TryGetProperty("weeklyMinutesExact", out var wme) && wme.TryGetDouble(out var wmd) ? wmd : (root.TryGetProperty("weeklyMinutes", out var wmEl) && wmEl.TryGetDouble(out var wm) ? wm : 0),
-                ["monthly_minutes"] = root.TryGetProperty("monthlyMinutesExact", out var mme) && mme.TryGetDouble(out var mmd) ? mmd : (root.TryGetProperty("monthlyMinutes", out var mmEl) && mmEl.TryGetDouble(out var mm) ? mm : 0),
-                ["fflags_count"] = root.TryGetProperty("fflagsCount", out var ffEl) && ffEl.TryGetInt32(out var ff) ? ff : 0,
-                ["candies"] = root.TryGetProperty("candiesCurrent", out var ccEl) && ccEl.TryGetInt32(out var cc) ? cc : 0,
-                ["lifetime_candies"] = root.TryGetProperty("candies", out var lcEl) && lcEl.TryGetInt32(out var lc) ? lc : 0,
                 ["updated_at"] = DateTime.UtcNow.ToString("o")
             };
 
-            if (root.TryGetProperty("unlockedFrames", out var ufEl) && ufEl.ValueKind == JsonValueKind.Array)
-                payload["unlocked_frames"] = JsonSerializer.Deserialize<object>(ufEl.GetRawText());
-            if (root.TryGetProperty("unlockedNames", out var unmEl) && unmEl.ValueKind == JsonValueKind.Array)
-                payload["unlocked_names"] = JsonSerializer.Deserialize<object>(unmEl.GetRawText());
-            if (root.TryGetProperty("claimedAdvent", out var caEl) && caEl.ValueKind == JsonValueKind.Array)
-                payload["claimed_advent"] = JsonSerializer.Deserialize<object>(caEl.GetRawText());
-            if (root.TryGetProperty("claimedMissions", out var cmEl) && cmEl.ValueKind == JsonValueKind.Array)
-                payload["claimed_missions"] = JsonSerializer.Deserialize<object>(cmEl.GetRawText());
-            if (root.TryGetProperty("missionProgress", out var mpEl) && mpEl.ValueKind == JsonValueKind.Object)
+            // Everything below is only pushed when it actually carries data: a fresh
+            // install (or a local state that was never hydrated) must never wipe
+            // what the account already owns on the server.
+            var frame = root.TryGetProperty("frame", out var frEl) ? frEl.GetString() ?? "none" : "none";
+            if (!string.IsNullOrEmpty(frame) && !string.Equals(frame, "none", StringComparison.OrdinalIgnoreCase))
+                payload["equipped_frame"] = frame;
+
+            var nameStyle = root.TryGetProperty("nameStyle", out var nsEl) ? nsEl.GetString() ?? "none" : "none";
+            if (!string.IsNullOrEmpty(nameStyle) && !string.Equals(nameStyle, "none", StringComparison.OrdinalIgnoreCase))
+                payload["equipped_name_style"] = nameStyle;
+
+            if (TryReadMinutes(root, "totalMinutesExact", "totalMinutes", out var totalMinutes) && totalMinutes > 0)
+                payload["total_minutes"] = totalMinutes;
+            if (TryReadMinutes(root, "todayMinutesExact", "todayMinutes", out var todayMinutes) && todayMinutes > 0)
+                payload["today_minutes"] = todayMinutes;
+            if (TryReadMinutes(root, "weeklyMinutesExact", "weeklyMinutes", out var weeklyMinutes) && weeklyMinutes > 0)
+                payload["weekly_minutes"] = weeklyMinutes;
+            if (TryReadMinutes(root, "monthlyMinutesExact", "monthlyMinutes", out var monthlyMinutes) && monthlyMinutes > 0)
+                payload["monthly_minutes"] = monthlyMinutes;
+
+            if (root.TryGetProperty("fflagsCount", out var ffEl) && ffEl.TryGetInt32(out var ff) && ff > 0)
+                payload["fflags_count"] = ff;
+            if (root.TryGetProperty("candiesCurrent", out var ccEl) && ccEl.TryGetInt32(out var cc) && cc > 0)
+                payload["candies"] = cc;
+            if (root.TryGetProperty("candies", out var lcEl) && lcEl.TryGetInt32(out var lc) && lc > 0)
+                payload["lifetime_candies"] = lc;
+
+            if (HasOwnValues(root, "unlockedFrames", ignoreNone: true))
+                payload["unlocked_frames"] = JsonSerializer.Deserialize<object>(root.GetProperty("unlockedFrames").GetRawText());
+            if (HasOwnValues(root, "unlockedNames", ignoreNone: true))
+                payload["unlocked_names"] = JsonSerializer.Deserialize<object>(root.GetProperty("unlockedNames").GetRawText());
+            if (HasOwnValues(root, "claimedAdvent", ignoreNone: false))
+                payload["claimed_advent"] = JsonSerializer.Deserialize<object>(root.GetProperty("claimedAdvent").GetRawText());
+            if (HasOwnValues(root, "claimedMissions", ignoreNone: false))
+                payload["claimed_missions"] = JsonSerializer.Deserialize<object>(root.GetProperty("claimedMissions").GetRawText());
+            if (root.TryGetProperty("missionProgress", out var mpEl) && mpEl.ValueKind == JsonValueKind.Object && HasMissionProgress(mpEl))
                 payload["mission_progress"] = JsonSerializer.Deserialize<object>(mpEl.GetRawText());
-            if (root.TryGetProperty("weeklyDailyMinutes", out var wdEl) && wdEl.ValueKind == JsonValueKind.Array)
-                payload["weekly_daily_minutes"] = JsonSerializer.Deserialize<object>(wdEl.GetRawText());
+            if (HasOwnValues(root, "weeklyDailyMinutes", ignoreNone: false))
+                payload["weekly_daily_minutes"] = JsonSerializer.Deserialize<object>(root.GetProperty("weeklyDailyMinutes").GetRawText());
             if (root.TryGetProperty("dayKey", out var dkEl)) payload["day_key"] = dkEl.GetString() ?? "";
             if (root.TryGetProperty("weekKey", out var wkEl)) payload["week_key"] = wkEl.GetString() ?? "";
             if (root.TryGetProperty("monthKey", out var mkEl)) payload["month_key"] = mkEl.GetString() ?? "";
@@ -1999,31 +2209,99 @@ public sealed class MainForm : Form
         }
     }
 
+    private static bool TryReadMinutes(JsonElement root, string exactKey, string fallbackKey, out double value)
+    {
+        if (root.TryGetProperty(exactKey, out var exact) && exact.TryGetDouble(out value)) return true;
+        if (root.TryGetProperty(fallbackKey, out var fallback) && fallback.TryGetDouble(out value)) return true;
+        value = 0;
+        return false;
+    }
+
+    // True when the array exists and holds something other than the "none" placeholder.
+    private static bool HasOwnValues(JsonElement root, string key, bool ignoreNone)
+    {
+        if (!root.TryGetProperty(key, out var element) || element.ValueKind != JsonValueKind.Array) return false;
+        foreach (var item in element.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String)
+            {
+                var text = item.GetString();
+                if (string.IsNullOrEmpty(text)) continue;
+                if (ignoreNone && string.Equals(text, "none", StringComparison.OrdinalIgnoreCase)) continue;
+                return true;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    // Mission progress counts as real only once something moved off the defaults.
+    private static bool HasMissionProgress(JsonElement progress)
+    {
+        static int Read(JsonElement element, string key, int fallback)
+            => element.TryGetProperty(key, out var value) && value.TryGetInt32(out var parsed) ? parsed : fallback;
+
+        return Read(progress, "roblox", 0) != 0
+            || Read(progress, "fflags", 0) != 0
+            || Read(progress, "minutes", 0) != 0
+            || Read(progress, "checkin", 1) != 1;
+    }
+
     private async Task FetchAndSendSupabaseUserStateAsync()
     {
+        // Always answers, even with a null row: the web side waits for this reply
+        // before it is allowed to push local state back to the server.
         try
         {
             var user = AppPaths.ReadDiscordUser();
             var id = user?["id"]?.GetValue<string>() ?? "";
-            if (string.IsNullOrWhiteSpace(id)) return;
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                PostSupabaseUserState(null);
+                return;
+            }
 
             using var req = new HttpRequestMessage(HttpMethod.Get, SupabaseUrl + "/rest/v1/leitostrap_users?discord_id=eq." + Uri.EscapeDataString(id) + "&select=*");
             req.Headers.TryAddWithoutValidation("apikey", SupabaseKey);
             req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + SupabaseKey);
             using var res = await Http.SendAsync(req);
-            if (!res.IsSuccessStatusCode) return;
+            if (!res.IsSuccessStatusCode)
+            {
+                PostSupabaseUserState(null);
+                return;
+            }
             var body = await res.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0) return;
+            if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0)
+            {
+                PostSupabaseUserState(null);
+                return;
+            }
 
-            var rawRow = doc.RootElement[0].Clone();
-            if (IsDisposed || Disposing) return;
+            PostSupabaseUserState(doc.RootElement[0].Clone());
+        }
+        catch
+        {
+            PostSupabaseUserState(null);
+        }
+    }
+
+    private void PostSupabaseUserState(JsonElement? row)
+    {
+        if (IsDisposed || Disposing) return;
+        try
+        {
             BeginInvoke(() =>
             {
-                webView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                if (IsDisposed || Disposing) return;
+                var core = webView.CoreWebView2;
+                if (core == null) return;
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
                 {
                     type = "supabaseUserState",
-                    userState = rawRow
+                    userState = row
                 }));
             });
         }
@@ -2211,6 +2489,7 @@ public sealed class MainForm : Form
     {
         if (!Visible) Show();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        try { nativeLogTimer?.Start(); } catch { }
         SetForegroundWindow(Handle);
         Activate();
     }
@@ -2422,7 +2701,7 @@ public sealed class MainForm : Form
     {
         try
         {
-            var lines = NativeBridge.MemoryAvailable() ? NativeBridge.DrainMemoryLog(32) : new List<string>();
+            var lines = memoryService.DrainLogs(48);
             var outtopText = "";
             var outtopChanged = false;
             var outtopPath = Path.Combine(AppPaths.InstallRoot, "outtop");

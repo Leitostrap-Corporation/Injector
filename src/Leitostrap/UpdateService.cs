@@ -12,8 +12,8 @@ public sealed class UpdateService
 {
     private const string VersionManifestUrl = "https://raw.githubusercontent.com/Leitostrap-Corporation/Injector/main/version.json";
     private const string GithubLatestReleaseUrl = "https://api.github.com/repos/Leitostrap-Corporation/Injector/releases/latest";
-    private const string SupabaseConfigUrl = "https://YOUR_PROJECT.supabase.co/rest/v1/leitostrap_config?select=min_version,latest_version,download_url,force_update&limit=1";
-    private const string SupabaseKey = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+    private const string SupabaseConfigUrl = "https://YOUR_PROJECT_ID.supabase.co/rest/v1/leitostrap_config?select=min_version,latest_version,download_url,force_update&limit=1";
+    private const string SupabaseKey = "sb_publishable_YOUR_PUBLISHABLE_KEY";
 
     private static readonly HttpClient Http = CreateHttpClient();
 

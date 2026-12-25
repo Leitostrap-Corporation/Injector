@@ -104,9 +104,6 @@ public sealed class InstallService
             progress.Report(new BootstrapProgress("Installing...", "Copying files...", Math.Clamp(percent, 30, 75)));
         }
 
-        progress.Report(new BootstrapProgress("Installing...", "Deploying native modules...", 78));
-        NativeBridge.EnsureNativeDeployed();
-
         progress.Report(new BootstrapProgress("Installing...", "Configuring antivirus exclusions...", 82));
         EnsureDefenderExclusions();
 
@@ -130,13 +127,10 @@ public sealed class InstallService
                 if (string.Equals(mark, "ok", StringComparison.OrdinalIgnoreCase)) return;
             }
 
-            NativeBridge.EnsureNativeDeployed();
-
             var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 AppPaths.InstallRoot,
-                NativeBridge.NativeDir,
                 AppPaths.WebRoot,
                 AppPaths.TempRoot,
                 Path.Combine(AppPaths.InstallRoot, "FFlags"),
@@ -145,8 +139,6 @@ public sealed class InstallService
                 Path.Combine(localApp, "LeitostrapBootstrap"),
                 Path.Combine(localApp, "Roblox"),
                 Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),
-                Path.Combine(AppPaths.InstallRoot, "memory.dll"),
-                Path.Combine(NativeBridge.NativeDir, "memory.dll"),
                 Path.Combine(AppPaths.InstallRoot, "Leitostrap.exe")
             };
             var exePath = Environment.ProcessPath;
@@ -161,14 +153,12 @@ public sealed class InstallService
             if (string.IsNullOrWhiteSpace(quotedPaths)) return;
 
             var procNames = "'Leitostrap.exe'";
-            var dllPaths = string.Join(", ", new[]
+            var exePaths = string.Join(", ", new[]
             {
-                Path.Combine(AppPaths.InstallRoot, "memory.dll"),
-                Path.Combine(NativeBridge.NativeDir, "memory.dll"),
                 Path.Combine(AppPaths.InstallRoot, "Leitostrap.exe")
             }.Select(p => "'" + p.Replace("'", "''") + "'"));
 
-            var psScript = $"$ErrorActionPreference='SilentlyContinue'; Add-MpPreference -ExclusionPath @({quotedPaths}); Add-MpPreference -ExclusionProcess @({procNames},{dllPaths})";
+            var psScript = $"$ErrorActionPreference='SilentlyContinue'; Add-MpPreference -ExclusionPath @({quotedPaths}); Add-MpPreference -ExclusionProcess @({procNames},{exePaths})";
             var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"" + psScript + "\"")
             {
                 UseShellExecute = true,

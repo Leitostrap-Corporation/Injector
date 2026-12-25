@@ -12,7 +12,16 @@ window.COSMETICS = (function () {
     { id: "cyber-neon", label: "Cyber Pulse", rarity: "Exclusive" },
     { id: "royal-gold", label: "Royal Gold", rarity: "Legendary" },
     { id: "midnight-prism", label: "Midnight Prism", rarity: "Legendary" },
-    { id: "emerald-crown", label: "Emerald Crown", rarity: "Rare" }
+    { id: "emerald-crown", label: "Emerald Crown", rarity: "Rare" },
+    { id: "void-obsidian", label: "Void Obsidian", rarity: "Exclusive" },
+    { id: "sakura-blossom", label: "Sakura Blossom", rarity: "Rare" },
+    { id: "cyber-katana", label: "Cyber Katana", rarity: "Exclusive" },
+    { id: "celestial-wings", label: "Celestial Wings", rarity: "Legendary" },
+    { id: "dragon-ember", label: "Dragon Ember", rarity: "Legendary" },
+    { id: "newyear-eclipse", label: "New Year Eclipse", rarity: "Dec 31" },
+    { id: "top1-time", label: "Top #1 Time Champion", rarity: "Top #1" },
+    { id: "top2-time", label: "Top #2 Time Guardian", rarity: "Top #2" },
+    { id: "top3-time", label: "Top #3 Time Contender", rarity: "Top #3" }
   ];
 
   const NAME_STYLES = [
@@ -20,11 +29,16 @@ window.COSMETICS = (function () {
     { id: "santa-text", label: "Santa Claus", rarity: "Christmas", cls: "nstyle-santa", badge: "hat" },
     { id: "snowflake-shimmer", label: "Snowflake", rarity: "Christmas", cls: "nstyle-snow", badge: "snow" },
     { id: "festive-holly", label: "Festive Holly", rarity: "Christmas", cls: "nstyle-holly", badge: "holly" },
-    { id: "frostbite-grad", label: "Frostbite", rarity: "Christmas", cls: "nstyle-frost", badge: "snow" },
+    { id: "frostbite-grad", label: "Frostbite", rarity: "Christmas", cls: "nstyle-frost", badge: "crystal" },
     { id: "candycane-text", label: "Candy Mint", rarity: "Christmas", cls: "nstyle-candy", badge: "candy" },
     { id: "aurora-grad", label: "Aurora", rarity: "Exclusive", cls: "nstyle-aurora", badge: "star" },
     { id: "solar-gold", label: "Solar Gold", rarity: "Legendary", cls: "nstyle-gold", badge: "crown" },
-    { id: "plasma-pink", label: "Plasma Neon", rarity: "Rare", cls: "nstyle-plasma", badge: "bolt" }
+    { id: "plasma-pink", label: "Plasma Neon", rarity: "Rare", cls: "nstyle-plasma", badge: "bolt" },
+    { id: "void-purple", label: "Void Eclipse", rarity: "Exclusive", cls: "nstyle-void", badge: "moon" },
+    { id: "sakura-pink", label: "Sakura Bloom", rarity: "Rare", cls: "nstyle-sakura", badge: "cherry" },
+    { id: "emerald-neon", label: "Venom Emerald", rarity: "Rare", cls: "nstyle-emerald", badge: "shield" },
+    { id: "dragon-fire", label: "Dragon Flame", rarity: "Legendary", cls: "nstyle-dragon", badge: "flame" },
+    { id: "newyear-gold", label: "2027 Royal Eve", rarity: "Dec 31", cls: "nstyle-newyear", badge: "wings" }
   ];
 
   const ADVENT_REWARDS = [
@@ -56,19 +70,29 @@ window.COSMETICS = (function () {
   ];
 
   const ROULETTE_POOL = [
-    { id: "r-c40", type: "candy", amount: 40, label: "40 Candies", rarity: "Common", color: "#5ac8fa" },
-    { id: "r-santa", type: "frame", itemId: "santa-hat", label: "Santa Hat", rarity: "Christmas", color: "#ef4444" },
-    { id: "r-aurora", type: "frame", itemId: "aurora-ring", label: "Aurora Halo", rarity: "Exclusive", color: "#34d399" },
-    { id: "r-c75", type: "candy", amount: 75, label: "75 Candies", rarity: "Common", color: "#60a5fa" },
-    { id: "r-snowcap", type: "frame", itemId: "snow-cap", label: "Snow Cap", rarity: "Christmas", color: "#bae6fd" },
-    { id: "r-crimson", type: "frame", itemId: "crimson-flame", label: "Crimson Ember", rarity: "Exclusive", color: "#f97316" },
-    { id: "r-n-aurora", type: "name", itemId: "aurora-grad", label: "Aurora Name", rarity: "Exclusive", color: "#2dd4bf" },
-    { id: "r-cyber", type: "frame", itemId: "cyber-neon", label: "Cyber Pulse", rarity: "Exclusive", color: "#a855f7" },
-    { id: "r-c150", type: "candy", amount: 150, label: "150 Candies", rarity: "Rare", color: "#f472b6" },
-    { id: "r-emerald", type: "frame", itemId: "emerald-crown", label: "Emerald Crown", rarity: "Rare", color: "#10b981" },
-    { id: "r-n-plasma", type: "name", itemId: "plasma-pink", label: "Plasma Name", rarity: "Rare", color: "#ec4899" },
-    { id: "r-prism", type: "frame", itemId: "midnight-prism", label: "Midnight Prism", rarity: "Legendary", color: "#f59e0b" },
-    { id: "r-c250", type: "candy", amount: 250, label: "250 Jackpot", rarity: "Legendary", color: "#facc15" }
+    { id: "r-c40", type: "candy", amount: 40, label: "40 Candies", rarity: "Common", chance: 16, color: "#5ac8fa" },
+    { id: "r-c75", type: "candy", amount: 75, label: "75 Candies", rarity: "Common", chance: 14, color: "#60a5fa" },
+    { id: "r-c110", type: "candy", amount: 110, label: "110 Candies", rarity: "Uncommon", chance: 10, color: "#38bdf8" },
+    { id: "r-santa", type: "frame", itemId: "santa-hat", label: "Santa Hat", rarity: "Christmas", chance: 7, color: "#ef4444" },
+    { id: "r-snowcap", type: "frame", itemId: "snow-cap", label: "Snow Cap", rarity: "Christmas", chance: 7, color: "#bae6fd" },
+    { id: "r-sakura", type: "frame", itemId: "sakura-blossom", label: "Sakura Blossom", rarity: "Rare", chance: 5.5, color: "#f472b6" },
+    { id: "r-n-sakura", type: "name", itemId: "sakura-pink", label: "Sakura Bloom", rarity: "Rare", chance: 5.5, color: "#fb7185" },
+    { id: "r-emerald", type: "frame", itemId: "emerald-crown", label: "Emerald Crown", rarity: "Rare", chance: 5, color: "#10b981" },
+    { id: "r-n-emerald", type: "name", itemId: "emerald-neon", label: "Venom Emerald", rarity: "Rare", chance: 5, color: "#34d399" },
+    { id: "r-n-plasma", type: "name", itemId: "plasma-pink", label: "Plasma Neon", rarity: "Rare", chance: 4.5, color: "#ec4899" },
+    { id: "r-c150", type: "candy", amount: 150, label: "150 Candies", rarity: "Rare", chance: 4.5, color: "#f472b6" },
+    { id: "r-aurora", type: "frame", itemId: "aurora-ring", label: "Aurora Halo", rarity: "Exclusive", chance: 3, color: "#34d399" },
+    { id: "r-crimson", type: "frame", itemId: "crimson-flame", label: "Crimson Ember", rarity: "Exclusive", chance: 2.5, color: "#f97316" },
+    { id: "r-n-aurora", type: "name", itemId: "aurora-grad", label: "Aurora Name", rarity: "Exclusive", chance: 2.5, color: "#2dd4bf" },
+    { id: "r-cyber", type: "frame", itemId: "cyber-neon", label: "Cyber Pulse", rarity: "Exclusive", chance: 2, color: "#a855f7" },
+    { id: "r-void", type: "frame", itemId: "void-obsidian", label: "Void Obsidian", rarity: "Exclusive", chance: 1.8, color: "#8b5cf6" },
+    { id: "r-n-void", type: "name", itemId: "void-purple", label: "Void Eclipse", rarity: "Exclusive", chance: 1.7, color: "#a78bfa" },
+    { id: "r-katana", type: "frame", itemId: "cyber-katana", label: "Cyber Katana", rarity: "Exclusive", chance: 1.5, color: "#22d3ee" },
+    { id: "r-prism", type: "frame", itemId: "midnight-prism", label: "Midnight Prism", rarity: "Legendary", chance: 1.2, color: "#f59e0b" },
+    { id: "r-celestial", type: "frame", itemId: "celestial-wings", label: "Celestial Wings", rarity: "Legendary", chance: 0.9, color: "#fde047" },
+    { id: "r-dragon", type: "frame", itemId: "dragon-ember", label: "Dragon Ember", rarity: "Legendary", chance: 0.8, color: "#dc2626" },
+    { id: "r-n-dragon", type: "name", itemId: "dragon-fire", label: "Dragon Flame", rarity: "Legendary", chance: 0.8, color: "#fb923c" },
+    { id: "r-c350", type: "candy", amount: 350, label: "350 Jackpot", rarity: "Legendary", chance: 0.6, color: "#facc15" }
   ];
 
   const MISSIONS = [
@@ -134,6 +158,29 @@ window.COSMETICS = (function () {
     return now.getUTCMonth() === 11 ? Math.min(25, now.getUTCDate()) : 25;
   }
 
+  // The host fetches the account state right after load. Until that answer
+  // arrives (or a timeout proves it is never coming) local state must not be
+  // pushed: on a fresh origin it is still the default state, and pushing it
+  // would overwrite everything the account owns on the server.
+  let hydrationDone = false;
+  let hydrationTimer = 0;
+  let pendingSync = false;
+
+  function markHydrated() {
+    if (hydrationDone) return;
+    hydrationDone = true;
+    if (hydrationTimer) {
+      window.clearTimeout(hydrationTimer);
+      hydrationTimer = 0;
+    }
+    if (pendingSync) {
+      pendingSync = false;
+      syncCurrentAccountStats();
+    }
+  }
+
+  hydrationTimer = window.setTimeout(markHydrated, 10000);
+
   function getState() {
     const def = {
       candies: 0,
@@ -143,6 +190,8 @@ window.COSMETICS = (function () {
       unlockedFrames: ["none"],
       unlockedNames: ["none"],
       claimedAdvent: [],
+      claimedDec31: false,
+      knownFFlagKeys: [],
       missionProgress: { checkin: 1, roblox: 0, fflags: 0, minutes: 0 },
       claimedMissions: [],
       resetCycleDay: todayKey()
@@ -156,10 +205,79 @@ window.COSMETICS = (function () {
     merged.unlockedFrames = Array.from(new Set(["none"].concat(saved.unlockedFrames || [])));
     merged.unlockedNames = Array.from(new Set(["none"].concat(saved.unlockedNames || [])));
     merged.claimedAdvent = Array.isArray(saved.claimedAdvent) ? saved.claimedAdvent : [];
+    merged.knownFFlagKeys = Array.isArray(saved.knownFFlagKeys) ? saved.knownFFlagKeys : [];
+    merged.claimedDec31 = Boolean(saved.claimedDec31);
     merged.claimedMissions = Array.isArray(saved.claimedMissions) ? saved.claimedMissions : [];
     merged.missionProgress = Object.assign({}, def.missionProgress, saved.missionProgress || {});
     if (!merged.resetCycleDay) merged.resetCycleDay = todayKey();
     return merged;
+  }
+
+  function recordUniqueFFlags(fflagsObj) {
+    if (!fflagsObj || typeof fflagsObj !== "object") return 0;
+    const keys = Object.keys(fflagsObj).filter((k) => k && k.trim() !== "");
+    if (!keys.length) return 0;
+    const st = getState();
+    const seen = new Set(st.knownFFlagKeys || []);
+    let added = 0;
+    keys.forEach((k) => {
+      if (!seen.has(k)) {
+        seen.add(k);
+        added++;
+      }
+    });
+    if (added > 0) {
+      st.knownFFlagKeys = Array.from(seen);
+      window.APP.setJson("leito_event_state", st);
+    }
+    return (st.knownFFlagKeys || []).length;
+  }
+
+  function isDec31Today() {
+    const dk = todayKey();
+    return dk.endsWith("-12-31");
+  }
+
+  function claimDec31Gift() {
+    if (!isDec31Today()) return null;
+    const st = getState();
+    if (st.claimedDec31) return null;
+    st.claimedDec31 = true;
+    st.candies = (st.candies || 0) + 250;
+    st.lifetimeCandies = (st.lifetimeCandies || 0) + 250;
+    if (!st.unlockedFrames.includes("newyear-eclipse")) st.unlockedFrames.push("newyear-eclipse");
+    if (!st.unlockedNames.includes("newyear-gold")) st.unlockedNames.push("newyear-gold");
+    st.equippedFrame = "newyear-eclipse";
+    st.equippedNameStyle = "newyear-gold";
+    saveState(st);
+    return { frame: "New Year Eclipse", name: "2027 Royal Eve", candies: 250 };
+  }
+
+  function syncTopTimeFrames(accounts) {
+    const acc = window.APP.getJson("leito_account", null);
+    if (!acc || !acc.id || !Array.isArray(accounts) || !accounts.length) return;
+    const sorted = [...accounts].sort((a, b) => Number(b.totalMinutes || 0) - Number(a.totalMinutes || 0));
+    const idx = sorted.findIndex((x) => String(x.id) === String(acc.id));
+    const earned = idx === 0 ? "top1-time" : idx === 1 ? "top2-time" : idx === 2 ? "top3-time" : null;
+    const topIds = ["top1-time", "top2-time", "top3-time"];
+
+    const st = getState();
+    let changed = false;
+    topIds.forEach((tid) => {
+      const has = st.unlockedFrames.includes(tid);
+      if (tid === earned && !has) {
+        st.unlockedFrames.push(tid);
+        changed = true;
+      } else if (tid !== earned && has) {
+        st.unlockedFrames = st.unlockedFrames.filter((f) => f !== tid);
+        if (st.equippedFrame === tid) st.equippedFrame = "none";
+        changed = true;
+      }
+    });
+    if (changed) {
+      window.APP.setJson("leito_event_state", st);
+      window.dispatchEvent(new CustomEvent("leito:cosmetics-changed", { detail: st }));
+    }
   }
 
   function saveState(st) {
@@ -197,11 +315,17 @@ window.COSMETICS = (function () {
   }
 
   function syncCurrentAccountStats() {
+    if (!hydrationDone) {
+      pendingSync = true;
+      return;
+    }
     const acc = window.APP.getJson("leito_account", null);
     if (!acc || !acc.signedIn || !acc.id) return;
     const st = getState();
     const usage = getUsageStats();
     const wSum = (usage.weeklyMinutes || []).reduce((a, b) => a + (b || 0), 0);
+    const mergedFF = window.APP.collectMergedFFlagsObject ? window.APP.collectMergedFFlagsObject() : {};
+    const uniqueFFCount = Math.max(recordUniqueFFlags(mergedFF), (st.knownFFlagKeys || []).length, window.APP.fflagCount || 0);
     window.APP.sendHost({
       type: "syncAccountStats",
       id: acc.id,
@@ -228,7 +352,7 @@ window.COSMETICS = (function () {
       dayKey: usage.lastTickKey || todayKey(),
       weekKey: usage.lastWeekKey || currentWeekKey(),
       monthKey: usage.lastMonthKey || currentMonthKey(),
-      fflagsCount: window.APP.fflagCount || 0,
+      fflagsCount: uniqueFFCount,
       candiesCurrent: st.candies || 0,
       candies: st.lifetimeCandies || st.candies || 0
     });
@@ -248,9 +372,11 @@ window.COSMETICS = (function () {
     st.unlockedFrames = Array.from(new Set(["none", ...st.unlockedFrames, ...rFrames]));
     st.unlockedNames = Array.from(new Set(["none", ...st.unlockedNames, ...rNames]));
     st.claimedAdvent = Array.from(new Set([...st.claimedAdvent, ...rAdvent]));
-    if (row.equipped_frame && st.unlockedFrames.includes(row.equipped_frame)) st.equippedFrame = row.equipped_frame;
-    if (row.equipped_name_style && st.unlockedNames.includes(row.equipped_name_style)) st.equippedNameStyle = row.equipped_name_style;
-    if (Number.isFinite(row.candies)) st.candies = Math.max(0, Number(row.candies));
+    // The server is only allowed to fill gaps, never to take something away
+    // from the local state (an empty/stale row must not unequip or unearn).
+    if (st.equippedFrame === "none" && row.equipped_frame && st.unlockedFrames.includes(row.equipped_frame)) st.equippedFrame = row.equipped_frame;
+    if (st.equippedNameStyle === "none" && row.equipped_name_style && st.unlockedNames.includes(row.equipped_name_style)) st.equippedNameStyle = row.equipped_name_style;
+    if (Number.isFinite(row.candies)) st.candies = Math.max(st.candies || 0, Number(row.candies));
     if (Number.isFinite(row.lifetime_candies)) st.lifetimeCandies = Math.max(st.lifetimeCandies || 0, Number(row.lifetime_candies));
 
     if (row.reset_cycle_day === curDay) {
@@ -343,11 +469,44 @@ window.COSMETICS = (function () {
     return entry;
   }
 
+  function claimAllAdventDays() {
+    const st = getState();
+    const unlockedUntil = getUnlockedAdventDay();
+    const claimed = [];
+    ADVENT_REWARDS.forEach((entry) => {
+      if (entry.day > unlockedUntil || st.claimedAdvent.includes(entry.day)) return;
+      st.claimedAdvent.push(entry.day);
+      if (entry.type === "candy") {
+        st.candies = (st.candies || 0) + entry.amount;
+        st.lifetimeCandies = (st.lifetimeCandies || 0) + entry.amount;
+      } else if (entry.type === "frame") {
+        if (!st.unlockedFrames.includes(entry.id)) st.unlockedFrames.push(entry.id);
+        st.equippedFrame = entry.id;
+      } else if (entry.type === "name") {
+        if (!st.unlockedNames.includes(entry.id)) st.unlockedNames.push(entry.id);
+        st.equippedNameStyle = entry.id;
+      }
+      claimed.push(entry);
+    });
+    if (claimed.length > 0) saveState(st);
+    return claimed;
+  }
+
+  function pickWeightedRoulettePrize() {
+    const total = ROULETTE_POOL.reduce((acc, it) => acc + (it.chance || 1), 0);
+    let roll = Math.random() * total;
+    for (const item of ROULETTE_POOL) {
+      roll -= (item.chance || 1);
+      if (roll <= 0) return item;
+    }
+    return ROULETTE_POOL[0];
+  }
+
   function spinRoulette() {
     const st = getState();
     if (st.candies < 100) return null;
     st.candies -= 100;
-    const prize = ROULETTE_POOL[Math.floor(Math.random() * ROULETTE_POOL.length)];
+    const prize = pickWeightedRoulettePrize();
     if (prize.type === "candy") {
       st.candies += prize.amount;
       st.lifetimeCandies = (st.lifetimeCandies || 0) + prize.amount;
@@ -440,91 +599,167 @@ window.COSMETICS = (function () {
     if (!frameId || frameId === "none") return "";
     if (frameId === "santa-hat") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="27" fill="none" stroke="#ef4444" stroke-width="3"/>
-        <circle cx="32" cy="32" r="24.5" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="4 4"/>
-        <path d="M16 14 C19 3 34 0 47 7 L49 14 Z" fill="#dc2626"/>
-        <path d="M47 7 C52 9 54 14 52 17" fill="none" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="53" cy="17" r="4" fill="#ffffff"/>
-        <rect x="13" y="11" width="36" height="6.5" rx="3.2" fill="#ffffff"/>
+        <defs><linearGradient id="cgSanta" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#991b1b"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgSanta)" stroke-width="3.2"/>
+        <circle cx="32" cy="32" r="29.5" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1" stroke-dasharray="3 4"/>
+        <path d="M14 17 C18 2 37 -1 51 8 L50 17 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1"/>
+        <path d="M48 7 C55 9 57 15 53 19" fill="none" stroke="#dc2626" stroke-width="4.2" stroke-linecap="round"/>
+        <circle cx="54" cy="19" r="4.2" fill="#ffffff"/>
+        <rect x="12" y="13" width="39" height="6.8" rx="3.4" fill="#ffffff"/>
       </svg>`;
     }
     if (frameId === "snow-cap") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="27" fill="none" stroke="#7dd3fc" stroke-width="2.6"/>
-        <path d="M10 21 C14 9 24 5 32 5 C41 5 50 10 54 20 C49 23 46 19 42 22 C38 25 35 19 31 22 C26 25 22 19 17 22 Z" fill="#f0f9ff"/>
-        <path d="M18 21 L20 27 L22 21 Z M40 21 L42 28 L44 21 Z M29 21 L31 26 L33 21 Z" fill="#bae6fd"/>
-        <circle cx="14" cy="48" r="2.1" fill="#ffffff"/>
-        <circle cx="50" cy="46" r="1.8" fill="#e0f2fe"/>
+        <defs><linearGradient id="cgSnowCap" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgSnowCap)" stroke-width="2.8"/>
+        <path d="M9 22 C13 8 23 4 32 4 C42 4 51 9 55 21 C49 24 46 19 41 23 C37 26 34 19 30 23 C25 26 21 19 16 23 Z" fill="#f0f9ff"/>
+        <path d="M17 22 L19.5 30 L22 22 Z M41 22 L43.5 31 L46 22 Z M29 22 L31.5 29 L34 22 Z" fill="#bae6fd"/>
+        <path d="M12 46 L16 46 M14 44 L14 48 M49 44 L53 44 M51 42 L51 46" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round"/>
       </svg>`;
     }
     if (frameId === "frost-wreath") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="27" fill="none" stroke="#38bdf8" stroke-width="2.8"/>
-        <path d="M22 8 Q14 10 12 18 Q18 16 22 8 Z M42 8 Q50 10 52 18 Q46 16 42 8 Z" fill="#22c55e"/>
-        <path d="M22 56 Q14 54 12 46 Q18 48 22 56 Z M42 56 Q50 54 52 46 Q46 48 42 56 Z" fill="#16a34a"/>
-        <circle cx="32" cy="7" r="2.6" fill="#ef4444"/><circle cx="28" cy="8.5" r="2" fill="#dc2626"/><circle cx="36" cy="8.5" r="2" fill="#dc2626"/>
-        <path d="M51 12 L55 12 M53 10 L53 14" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#16a34a" stroke-width="3.4"/>
+        <circle cx="32" cy="32" r="29.5" fill="none" stroke="#86efac" stroke-width="1.2" stroke-dasharray="5 3"/>
+        <path d="M19 9 Q9 12 7 22 Q15 19 19 9 Z M45 9 Q55 12 57 22 Q49 19 45 9 Z" fill="#22c55e"/>
+        <path d="M19 55 Q9 52 7 42 Q15 45 19 55 Z M45 55 Q55 52 57 42 Q49 45 45 55 Z" fill="#15803d"/>
+        <circle cx="32" cy="6" r="3" fill="#ef4444"/><circle cx="27.5" cy="8" r="2.2" fill="#dc2626"/><circle cx="36.5" cy="8" r="2.2" fill="#dc2626"/>
       </svg>`;
     }
     if (frameId === "candy-cane") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="27" fill="none" stroke="#ffffff" stroke-width="3.2"/>
-        <circle cx="32" cy="32" r="27" fill="none" stroke="#ef4444" stroke-width="3.2" stroke-dasharray="6 6"/>
-        <circle cx="32" cy="57" r="3" fill="#ef4444"/>
-        <path d="M26 57 L32 53 L38 57 L32 61 Z" fill="#22c55e"/>
+        <circle cx="32" cy="32" r="27.2" fill="none" stroke="#ffffff" stroke-width="3.8"/>
+        <circle cx="32" cy="32" r="27.2" fill="none" stroke="#ef4444" stroke-width="3.8" stroke-dasharray="7 7"/>
+        <path d="M22 54 L32 58 L42 54 L36 62 L28 62 Z" fill="#ef4444"/>
+        <circle cx="32" cy="57" r="2.6" fill="#22c55e"/>
       </svg>`;
     }
     if (frameId === "snowglobe-ring") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="27.5" fill="none" stroke="#bae6fd" stroke-width="2.4"/>
-        <path d="M13 22 A21 21 0 0 1 28 11" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>
-        <circle cx="48" cy="18" r="2" fill="#ffffff"/>
-        <circle cx="15" cy="44" r="1.8" fill="#ffffff"/>
-        <rect x="20" y="55" width="24" height="5" rx="2.5" fill="#dc2626"/>
+        <circle cx="32" cy="32" r="27.5" fill="none" stroke="#bae6fd" stroke-width="2.8"/>
+        <path d="M12 22 A21 21 0 0 1 28 10" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="49" cy="18" r="2" fill="#ffffff"/><circle cx="15" cy="43" r="1.8" fill="#ffffff"/>
+        <path d="M17 55 H47 L44 61 H20 Z" fill="#b91c1c" stroke="#fca5a5" stroke-width="0.9"/>
       </svg>`;
     }
     if (frameId === "north-star") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="27" fill="none" stroke="#fde047" stroke-width="2.4"/>
-        <path d="M32 0 L34.6 6.4 L41 9 L34.6 11.6 L32 18 L29.4 11.6 L23 9 L29.4 6.4 Z" fill="#fef08a"/>
-        <circle cx="13" cy="50" r="1.8" fill="#fde047"/><circle cx="51" cy="50" r="1.8" fill="#fde047"/>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#fde047" stroke-width="2.6"/>
+        <circle cx="32" cy="32" r="29.8" fill="none" stroke="rgba(254,240,138,0.45)" stroke-width="1" stroke-dasharray="2 5"/>
+        <path d="M32 -1 L35 7 L43 10 L35 13 L32 21 L29 13 L21 10 L29 7 Z" fill="#fef08a"/>
+        <path d="M12 50 L14 54 L18 52 L14 50 Z M52 50 L50 54 L46 52 L50 50 Z" fill="#fde047"/>
       </svg>`;
     }
     if (frameId === "aurora-ring") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
         <defs><linearGradient id="cgAur" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#a78bfa"/></linearGradient></defs>
-        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgAur)" stroke-width="3.2"/>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgAur)" stroke-width="3.5"/>
+        <path d="M8 26 C14 10 50 10 56 26" fill="none" stroke="#6ee7b7" stroke-width="1.6" opacity=".8"/>
+        <path d="M10 40 C16 54 48 54 54 40" fill="none" stroke="#c4b5fd" stroke-width="1.6" opacity=".8"/>
       </svg>`;
     }
     if (frameId === "crimson-flame") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <defs><linearGradient id="cgFire" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#dc2626"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#facc15"/></linearGradient></defs>
-        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgFire)" stroke-width="3.2"/>
-        <path d="M32 2 C35 6 37 10 32 13 C27 10 29 6 32 2 Z" fill="#fb923c"/>
+        <defs><linearGradient id="cgFire" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#b91c1c"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#facc15"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgFire)" stroke-width="3.4"/>
+        <path d="M32 0 C37 6 39 11 32 15 C25 11 27 6 32 0 Z" fill="#fb923c"/>
+        <path d="M12 15 C15 9 20 11 19 16 Z M52 15 C49 9 44 11 45 16 Z" fill="#ef4444"/>
       </svg>`;
     }
     if (frameId === "cyber-neon") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="27" fill="none" stroke="#c084fc" stroke-width="2.6"/>
-        <circle cx="32" cy="32" r="29.5" fill="none" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="10 6"/>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#a855f7" stroke-width="2.6"/>
+        <path d="M10 20 V10 H20 M44 10 H54 V20 M10 44 V54 H20 M44 54 H54 V44" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="square"/>
       </svg>`;
     }
     if (frameId === "royal-gold") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="27" fill="none" stroke="#facc15" stroke-width="3"/>
-        <path d="M21 12 L24 3 L32 8 L40 3 L43 12 Z" fill="#facc15"/>
+        <defs><linearGradient id="cgRoy" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgRoy)" stroke-width="3.4"/>
+        <path d="M19 13 L23 2 L32 8 L41 2 L45 13 Z" fill="#facc15" stroke="#92400e" stroke-width="0.9"/>
+        <circle cx="32" cy="8.5" r="1.8" fill="#ef4444"/>
       </svg>`;
     }
     if (frameId === "midnight-prism") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
         <defs><linearGradient id="cgPrism" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f472b6"/><stop offset="50%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#34d399"/></linearGradient></defs>
-        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgPrism)" stroke-width="3.2"/>
+        <polygon points="32,2 56,16 56,48 32,62 8,48 8,16" fill="none" stroke="url(#cgPrism)" stroke-width="3"/>
+        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
       </svg>`;
     }
     if (frameId === "emerald-crown") {
       return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="27" fill="none" stroke="#10b981" stroke-width="3"/>
-        <path d="M23 11 L26 4 L32 9 L38 4 L41 11 Z" fill="#34d399"/>
+        <defs><linearGradient id="cgEmer" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgEmer)" stroke-width="3.2"/>
+        <path d="M21 12 L25 3 L32 9 L39 3 L43 12 Z" fill="#34d399" stroke="#ecfdf5" stroke-width="0.9"/>
+        <path d="M12 46 Q22 57 32 58 Q42 57 52 46" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (frameId === "void-obsidian") {
+      return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#7c3aed" stroke-width="3.2"/>
+        <path d="M15 17 C8 8 16 2 23 9 M49 17 C56 8 48 2 41 9" fill="#4c1d95" stroke="#c4b5fd" stroke-width="1.3"/>
+        <circle cx="32" cy="32" r="30" fill="none" stroke="#a78bfa" stroke-width="1" stroke-dasharray="12 6"/>
+      </svg>`;
+    }
+    if (frameId === "sakura-blossom") {
+      return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#f472b6" stroke-width="2.8"/>
+        <circle cx="15" cy="14" r="3.2" fill="#fbcfe8"/><circle cx="19" cy="11" r="2.6" fill="#f9a8d4"/>
+        <circle cx="49" cy="49" r="3.2" fill="#fbcfe8"/><circle cx="45" cy="52" r="2.6" fill="#f9a8d4"/>
+        <circle cx="48" cy="14" r="2.2" fill="#f472b6"/>
+      </svg>`;
+    }
+    if (frameId === "cyber-katana") {
+      return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#06b6d4" stroke-width="3"/>
+        <path d="M6 56 L58 6" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M11 47 L17 53" stroke="#f43f5e" stroke-width="3" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (frameId === "celestial-wings") {
+      return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#fde047" stroke-width="3"/>
+        <path d="M7 30 C1 22 4 12 14 16 C9 22 11 27 14 33 Z" fill="#fef08a"/>
+        <path d="M57 30 C63 22 60 12 50 16 C55 22 53 27 50 33 Z" fill="#fef08a"/>
+        <ellipse cx="32" cy="5" rx="9" ry="2.4" fill="none" stroke="#fef08a" stroke-width="1.6"/>
+      </svg>`;
+    }
+    if (frameId === "dragon-ember") {
+      return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#dc2626" stroke-width="3.4"/>
+        <path d="M12 18 L6 6 L20 12 Z M52 18 L58 6 L44 12 Z" fill="#f97316" stroke="#7f1d1d" stroke-width="1"/>
+        <path d="M22 57 L32 63 L42 57" fill="none" stroke="#facc15" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (frameId === "newyear-eclipse") {
+      return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="cgNy" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#fb7185"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgNy)" stroke-width="3.6"/>
+        <circle cx="32" cy="32" r="30.2" fill="none" stroke="#fef08a" stroke-width="1.2" stroke-dasharray="6 4"/>
+        <path d="M32 -1 L34.5 6 L41 8.5 L34.5 11 L32 18 L29.5 11 L23 8.5 L29.5 6 Z" fill="#fef08a"/>
+      </svg>`;
+    }
+    if (frameId === "top1-time") {
+      return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="cgTop1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgTop1)" stroke-width="3.8"/>
+        <path d="M18 12 L23 1 L32 8 L41 1 L46 12 Z" fill="#facc15" stroke="#fffbeb" stroke-width="1"/>
+        <path d="M10 44 Q20 58 32 59 Q44 58 54 44" fill="none" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (frameId === "top2-time") {
+      return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="cgTop2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="50%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgTop2)" stroke-width="3.4"/>
+        <path d="M22 11 L26 3 L32 8 L38 3 L42 11 Z" fill="#e2e8f0" stroke="#64748b" stroke-width="0.8"/>
+      </svg>`;
+    }
+    if (frameId === "top3-time") {
+      return `<svg class="cos-frame-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="cgTop3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fdba74"/><stop offset="50%" stop-color="#ea580c"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="url(#cgTop3)" stroke-width="3.2"/>
+        <path d="M23 11 L27 4 L32 8.5 L37 4 L41 11 Z" fill="#fb923c"/>
       </svg>`;
     }
     return "";
@@ -533,25 +768,43 @@ window.COSMETICS = (function () {
   function getNameBadgeHtml(badgeKind) {
     if (!badgeKind) return "";
     if (badgeKind === "hat") {
-      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 14c1-5 6-9 12-7l2 6H5Z" fill="#ef4444"/><rect x="4" y="13" width="16" height="3.2" rx="1.6" fill="#ffffff"/><circle cx="19" cy="10" r="2" fill="#ffffff"/></svg></span>`;
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 15c1.5-6 7-10 14-7l2 7H4Z" fill="#ef4444"/><rect x="3" y="14" width="17" height="3.5" rx="1.7" fill="#fff"/><circle cx="20" cy="11" r="2.2" fill="#fff"/></svg></span>`;
     }
     if (badgeKind === "snow") {
-      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/></svg></span>`;
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M4.5 7l15 10M19.5 7l-15 10"/></svg></span>`;
     }
     if (badgeKind === "holly") {
-      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="13" r="3" fill="#ef4444"/><circle cx="15" cy="13" r="3" fill="#dc2626"/><path d="M12 4c3 3 3 7 0 9c-3-2-3-6 0-9Z" fill="#22c55e"/></svg></span>`;
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c4 3 4 8 0 11c-4-3-4-8 0-11Z" fill="#22c55e"/><circle cx="9.5" cy="15" r="2.8" fill="#ef4444"/><circle cx="14.5" cy="15" r="2.8" fill="#dc2626"/></svg></span>`;
+    }
+    if (badgeKind === "crystal") {
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="12,2 20,9 12,22 4,9" fill="#38bdf8"/><polygon points="12,2 16,9 12,22" fill="#bae6fd" opacity=".7"/></svg></span>`;
     }
     if (badgeKind === "candy") {
-      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="#fb7185"/><path d="M8 8l8 8" stroke="#ffffff" stroke-width="2.5"/></svg></span>`;
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 20V9a4 4 0 0 1 8 0" fill="none" stroke="#fb7185" stroke-width="3.2" stroke-linecap="round"/><path d="M8 14h2" stroke="#fff" stroke-width="2.5"/></svg></span>`;
     }
     if (badgeKind === "crown") {
-      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#facc15"><path d="M4 17L2.5 8l5.5 4 4-6 4 6 5.5-4L20 17H4Z"/></svg></span>`;
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#facc15"><path d="M3 18L2 7l5.5 4.5L12 5l4.5 6.5L22 7l-1 11H3Z"/></svg></span>`;
     }
     if (badgeKind === "star") {
-      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#34d399"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4Z"/></svg></span>`;
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#34d399"><path d="M12 2l2.6 6.8L22 11l-7.4 2.2L12 22l-2.6-8.8L2 11l7.4-2.2Z"/></svg></span>`;
     }
     if (badgeKind === "bolt") {
       return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#f472b6"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8Z"/></svg></span>`;
+    }
+    if (badgeKind === "moon") {
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#a78bfa"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z"/></svg></span>`;
+    }
+    if (badgeKind === "cherry") {
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c2 3 4 6 4 9" stroke="#4ade80" stroke-width="1.8" fill="none"/><circle cx="9" cy="15" r="3.5" fill="#f472b6"/><circle cx="16" cy="16" r="3.5" fill="#fb7185"/></svg></span>`;
+    }
+    if (badgeKind === "shield") {
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#10b981"><path d="M12 2l8 3.5V11c0 5.2-3.4 9.7-8 11-4.6-1.3-8-5.8-8-11V5.5L12 2Z"/></svg></span>`;
+    }
+    if (badgeKind === "flame") {
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fb923c"><path d="M12 2c3 4 6 7 6 12a6 6 0 1 1-12 0c0-3 1.5-5.5 3-7 0 2.5 1.5 3.5 3 3.5 0-3 0-5.5 0-8.5Z"/></svg></span>`;
+    }
+    if (badgeKind === "wings") {
+      return `<span class="cos-nbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fde047"><path d="M2 8c3 0 6 2 8 5-2 2-5 3-8 2 2-2 1-5 0-7Zm20 0c-3 0-6 2-8 5 2 2 5 3 8 2-2-2-1-5 0-7Z"/></svg></span>`;
     }
     return "";
   }
@@ -843,6 +1096,23 @@ window.COSMETICS = (function () {
   window.setInterval(() => flushElapsedUsage(false), 15000);
   window.addEventListener("beforeunload", () => flushElapsedUsage(true));
 
+  if (window.APP && window.APP.leaderboardData && Array.isArray(window.APP.leaderboardData.accounts)) {
+    syncTopTimeFrames(window.APP.leaderboardData.accounts);
+  }
+  window.addEventListener("leito:leaderboard-updated", (e) => {
+    const d = e.detail;
+    if (d && Array.isArray(d.accounts)) syncTopTimeFrames(d.accounts);
+  });
+  window.addEventListener("leito:account-changed", () => {
+    window.APP.sendHost({ type: "getLeaderboardData" });
+  });
+
+  window.addEventListener("leito:fflags-changed", () => {
+    if (window.APP.collectMergedFFlagsObject) {
+      recordUniqueFFlags(window.APP.collectMergedFFlagsObject());
+    }
+  });
+
   return {
     FRAMES,
     NAME_STYLES,
@@ -854,14 +1124,19 @@ window.COSMETICS = (function () {
     ensure24hReset,
     getResetCountdown,
     getUnlockedAdventDay,
+    isDec31Today,
+    claimDec31Gift,
+    recordUniqueFFlags,
     setGlobalClock,
     hydrateFromSupabase,
+    markHydrated,
     syncCurrentAccountStats,
     equipFrame,
     equipNameStyle,
     recordMissionProgress,
     claimMission,
     claimAdventDay,
+    claimAllAdventDays,
     spinRoulette,
     getUsageStats,
     formatMinutes,

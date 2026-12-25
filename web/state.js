@@ -200,6 +200,12 @@ window.APP = (() => {
       if (window.SOUNDS) window.SOUNDS.play(value ? "toggleOn" : "toggleOff");
     }
     applyAppearance();
+    if (key === "setting_autoAttach" || key === "setting_autoAttachAllInstances" ||
+        key === "setting_autoAttachSequential" || key === "setting_skipVersionCheck" ||
+        key === "setting_launchRobloxOnStart" || key === "setting_attachTimeout" ||
+        key === "setting_versionChannel" || key === "setting_customVersionHash") {
+      syncClientApplyConfigToHost();
+    }
   }
 
   function getJson(key, fallback) {
@@ -806,120 +812,79 @@ window.APP = (() => {
     const out = {};
     const files = getJson("leito_editor_files", null);
     if (files && files.FFlags) {
-      const ffKey = files.FFlags["FFlag-1.json"] != null
+      // Merge EVERY FFlags file, not just one: previously only FFlag-1.json
+      // (or ClientAppSettings.json) was sent and every other file — e.g. a
+      // 2000+ flag Fps Boost.json — was silently dropped from the apply flow.
+      // The preferred file goes last so its values win conflicts.
+      const keys = Object.keys(files.FFlags);
+      const preferred = keys.includes("FFlag-1.json")
         ? "FFlag-1.json"
-        : (files.FFlags["ClientAppSettings.json"] != null
-          ? "ClientAppSettings.json"
-          : Object.keys(files.FFlags)[0]);
-      if (ffKey) {
+        : (keys.includes("ClientAppSettings.json") ? "ClientAppSettings.json" : null);
+      const order = preferred ? keys.filter((k) => k !== preferred) : keys;
+      if (preferred) order.push(preferred);
+      for (const key of order) {
         try {
-          const parsed = JSON.parse(files.FFlags[ffKey]);
-          if (parsed && typeof parsed === "object") Object.assign(out, parsed);
+          const parsed = JSON.parse(files.FFlags[key]);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            Object.assign(out, parsed);
+          }
         } catch {
         }
       }
     }
-    const sky = get("mod_activeSky", "");
-    if (sky === "sky-clean-void") out.FFlagDebugSkyGray = true;
-    else if (sky) out.FFlagDebugSkyGray = false;
-
-    const amb = get("mod_ambient_preset", "competitive");
-    const weather = get("mod_ambient_weather", "none");
-    const shadows = get("mod_ambient_shadows", false);
-    if (weather === "thunder" || weather === "heavyrain" || weather === "blizzard" || weather === "fog") {
-      out.FFlagDisablePostFx = false;
-      out.FIntRenderShadowIntensity = shadows ? 1 : 0;
-    } else if (amb === "competitive") {
-      out.FIntRenderShadowIntensity = 0;
-      out.FFlagDisablePostFx = true;
-    } else if (!shadows) {
-      out.FIntRenderShadowIntensity = 0;
-    } else {
-      delete out.FIntRenderShadowIntensity;
-    }
     return out;
   }
 
-  function syncClientSettingsToHost() {
-    const json = JSON.stringify(collectMergedFFlagsObject(), null, 2);
-    sendHost({ type: "applyClientSettings", fflags: json });
+  function syncClientApplyConfigToHost() {
+    try {
+      const chan = get("setting_versionChannel") || "supported";
+      const customHash = get("setting_customVersionHash") || "";
+      let selectedVer = "";
+      if (chan === "custom") selectedVer = customHash;
+      else if (chan === "latest") selectedVer = robloxVersionsInfo.latestVersion || robloxVersion || "";
+      else if (chan === "previous") {
+        const prev = (robloxVersionsInfo.history || []).find((h) => h.versionId && h.versionId !== robloxVersionsInfo.latestVersion);
+        selectedVer = prev ? prev.versionId : "";
+      } else if (robloxVersionsInfo.installed && robloxVersionsInfo.installed.length > 0) {
+        selectedVer = robloxVersionsInfo.installed[0].versionId || "";
+      }
+
+      sendHost({
+        type: "clientApplyConfig",
+        autoApply: Boolean(get("setting_autoAttach")),
+        applyAllInstances: Boolean(get("setting_autoAttachAllInstances")),
+        sequentialApply: Boolean(get("setting_autoAttachSequential")),
+        skipVersionCheck: Boolean(get("setting_skipVersionCheck")),
+        launchRobloxOnStart: Boolean(get("setting_launchRobloxOnStart")),
+        applyTimeout: Number(get("setting_attachTimeout")) || 10,
+        selectedRobloxVersion: selectedVer
+      });
+    } catch {
+    }
   }
 
-  // Re-sends everything the mods tabs have chosen once the UI is up, so a
-  // live Roblox client (or the next one to open) matches the saved state
-  // without the user re-clicking. Each key is gated on localStorage
-  // existence: an untouched control never reaches the DLLs.
+  function syncPendingFlagsToHost() {
+    const json = JSON.stringify(collectMergedFFlagsObject(), null, 2);
+    sendHost({ type: "syncPendingFlags", fflags: json });
+  }
+
   function pushModStateToHost() {
     try {
-      const skyId = get("mod_activeSky", "");
-      const skyModeRaw = localStorage.getItem("mod_activeSkyMode");
-      const skyMode = Number(skyModeRaw);
-      if (skyId && skyModeRaw !== null && Number.isFinite(skyMode)) {
-        sendHost({ type: "setSkyMode", mode: skyMode, id: skyId });
-      }
-
-      if (localStorage.getItem("mod_ambient_weather") !== null) {
-        sendHost({ type: "setWeather", value: get("mod_ambient_weather", "none") });
-      }
-      if (localStorage.getItem("mod_ambient_fogHex") !== null) {
-        sendHost({ type: "setFogColor", value: get("mod_ambient_fogHex", "#ffffff") });
-      }
-      if (localStorage.getItem("mod_ambient_fog") !== null) {
-        sendHost({ type: "setFogDistance", value: get("mod_ambient_fog", 10000) });
-      }
-      if (localStorage.getItem("mod_ambient_brightness") !== null) {
-        sendHost({ type: "setBrightness", value: get("mod_ambient_brightness", 2) });
-      }
-
-      const worldKeys = {
-        mod_world_ambient: "ambient",
-        mod_world_outdoor: "outdoor",
-        mod_world_colorshift: "colorshift",
-        mod_world_shadow: "shadow"
-      };
-      Object.entries(worldKeys).forEach(([key, target]) => {
-        if (localStorage.getItem(key) !== null) {
-          sendHost({ type: "setWorldColor", target, value: get(key, "#ffffff") });
-        }
-      });
-
-      if (localStorage.getItem("mod_ambient_particles") !== null) {
-        sendHost({ type: "setParticles", value: get("mod_ambient_particles", false) });
-      }
-      if (localStorage.getItem("mod_ambient_raindrops") !== null) {
-        sendHost({ type: "setRaindrops", value: get("mod_ambient_raindrops", false) });
-      }
-      if (localStorage.getItem("mod_ambient_shader") !== null) {
-        sendHost({ type: "setShaderFx", value: get("mod_ambient_shader", false) });
-      }
-
-      const avatarMap = getJson("mod_avatar_map", null);
-      if (avatarMap && typeof avatarMap === "object") {
-        Object.entries(avatarMap).forEach(([mod, enabled]) => {
-          sendHost({ type: "setAvatarMod", mod, value: Boolean(enabled) });
-        });
-      }
-
-      // Refreshes ClientSettings on disk and seeds the host's remembered flag
-      // set, so a Roblox open re-runs the memory method with current flags.
-      syncClientSettingsToHost();
+      syncPendingFlagsToHost();
+      syncClientApplyConfigToHost();
     } catch {
     }
   }
 
   function computeFFlagCount() {
-    const tableRows = getJson("leito_fflag_table", null);
-    if (Array.isArray(tableRows)) {
-      return tableRows.filter((r) => r && r.name && r.name.trim() !== "").length;
-    }
     const files = getJson("leito_editor_files", null);
     if (!files) return 0;
     let total = 0;
     Object.values(files).forEach((folder) => {
-      Object.entries(folder).forEach(([name, content]) => {
-        if (!name.toLowerCase().endsWith(".json")) return;
+      if (!folder || typeof folder !== "object") return;
+      Object.values(folder).forEach((content) => {
         try {
-          const parsed = JSON.parse(content);
+          const parsed = JSON.parse(content || "{}");
           if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
             total += Object.keys(parsed).length;
           }
@@ -1020,7 +985,9 @@ window.APP = (() => {
       window.dispatchEvent(new CustomEvent("leito:leaderboard-updated", { detail: leaderboardData }));
     },
     collectMergedFFlagsObject,
-    syncClientSettingsToHost,
+    syncPendingFlagsToHost,
+    syncClientSettingsToHost: syncPendingFlagsToHost,
+    syncClientApplyConfigToHost,
     pushModStateToHost,
     get fflagCount() {
       fflagCount = computeFFlagCount();
