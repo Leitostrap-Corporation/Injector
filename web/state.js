@@ -804,7 +804,7 @@ window.APP = (() => {
   let robloxVersionsInfo = { latestVersion: "", fileVersion: "", installed: [], history: [] };
   let leaderboardData = { onlineMembers: 0, totalMembers: 0, accounts: [] };
   let fflagCount = 0;
-  let offsetsData = { count: 0, clientVersion: "", items: [], loading: true };
+  let offsetsData = { count: 0, engineCount: 0, engineItems: [], clientVersion: "", items: [], loading: true };
   let trackedGamesData = { playingNow: false, games: [] };
   let communityFFlagsRows = null;
 
@@ -1002,6 +1002,8 @@ window.APP = (() => {
     setOffsetsData(data) {
       offsetsData = {
         count: Number(data && data.count) || 0,
+        engineCount: Number(data && data.engineCount) || 0,
+        engineItems: Array.isArray(data && data.engineItems) ? data.engineItems : [],
         clientVersion: (data && data.clientVersion) || "",
         items: Array.isArray(data && data.items) ? data.items : [],
         loading: Boolean(data && data.loading)

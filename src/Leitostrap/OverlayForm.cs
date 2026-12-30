@@ -251,19 +251,6 @@ internal sealed class HudWidgetWindow : Form
 
 public sealed class OverlayForm : Form
 {
-    private delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
-
-    private const int WhKeyboardLl = 13;
-    private const int WhMouseLl = 14;
-    private const int WmKeyDown = 0x0100;
-    private const int WmKeyUp = 0x0101;
-    private const int WmSysKeyDown = 0x0104;
-    private const int WmSysKeyUp = 0x0105;
-    private const int WmLButtonDown = 0x0201;
-    private const int WmLButtonUp = 0x0202;
-    private const int WmRButtonDown = 0x0204;
-    private const int WmRButtonUp = 0x0205;
-
     private const int VkLShift = 0xA0;
     private const int VkRShift = 0xA1;
     private const int VkShift = 0x10;
@@ -276,8 +263,8 @@ public sealed class OverlayForm : Form
     private const byte VkMediaPlayPause = 0xB3;
     private const uint KeyeventfKeyup = 0x0002;
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct KbdLlHookStruct { public uint vkCode; public uint scanCode; public uint flags; public uint time; public IntPtr dwExtraInfo; }
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MibUdpRowOwnerPid
@@ -297,18 +284,6 @@ public sealed class OverlayForm : Form
         public uint remotePort;
         public uint owningPid;
     }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr SetWindowsHookEx(int idHook, HookProc lpfn, IntPtr hMod, uint dwThreadId);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool UnhookWindowsHookEx(IntPtr hhk);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
-    private static extern IntPtr GetModuleHandle(string? lpModuleName);
 
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
@@ -342,11 +317,6 @@ public sealed class OverlayForm : Form
     private int _lastLmbCps;
     private int _lastRmbCps;
     private long _lastCpsCheck;
-
-    private IntPtr _kbHook = IntPtr.Zero;
-    private IntPtr _mouseHook = IntPtr.Zero;
-    private HookProc? _kbProc;
-    private HookProc? _mouseProc;
 
     private readonly System.Windows.Forms.Timer _renderTimer;
     private readonly System.Windows.Forms.Timer _telemetryTimer;
@@ -390,7 +360,7 @@ public sealed class OverlayForm : Form
         _keysWin.MovedByUser += (x, y) => { _config.KeyX = x; _config.KeyY = y; ConfigChanged?.Invoke(_config); };
         _spotWin.MovedByUser += (x, y) => { _config.SpotifyX = x; _config.SpotifyY = y; ConfigChanged?.Invoke(_config); };
 
-        _renderTimer = new System.Windows.Forms.Timer { Interval = 33 };
+        _renderTimer = new System.Windows.Forms.Timer { Interval = 50 };
         _renderTimer.Tick += (_, _) => OnRenderTick();
 
         _telemetryTimer = new System.Windows.Forms.Timer { Interval = 1000 };
@@ -544,25 +514,77 @@ public sealed class OverlayForm : Form
         catch { }
     }
 
+    private void PollKeyAndMouseStates(long now)
+    {
+        bool editDown = IsEditKeyPressed();
+        if (editDown && !_editKeyLatch)
+        {
+            _editKeyLatch = true;
+            SetEditMode(!_editMode);
+        }
+        else if (!editDown)
+        {
+            _editKeyLatch = false;
+        }
+
+        if (_config.ShowKeystrokes)
+        {
+            int[] tracked = { 0x57, 0x41, 0x53, 0x44, 0x20 };
+            foreach (var vk in tracked)
+            {
+                bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
+                if (down ? _downKeys.Add(vk) : _downKeys.Remove(vk))
+                {
+                    _keysDirty = true;
+                }
+            }
+
+            bool lmb = (GetAsyncKeyState(0x01) & 0x8000) != 0;
+            if (lmb != _lmbDown)
+            {
+                _lmbDown = lmb;
+                if (lmb) _lmbClicks.Enqueue(now);
+                _keysDirty = true;
+            }
+
+            bool rmb = (GetAsyncKeyState(0x02) & 0x8000) != 0;
+            if (rmb != _rmbDown)
+            {
+                _rmbDown = rmb;
+                if (rmb) _rmbClicks.Enqueue(now);
+                _keysDirty = true;
+            }
+        }
+    }
+
+    private bool IsEditKeyPressed()
+    {
+        var target = _config.EditVkCode <= 0 ? VkRShift : _config.EditVkCode;
+        if (target == VkShift)
+            return ((GetAsyncKeyState(VkLShift) & 0x8000) != 0) || ((GetAsyncKeyState(VkRShift) & 0x8000) != 0) || ((GetAsyncKeyState(VkShift) & 0x8000) != 0);
+        if (target == VkControl)
+            return ((GetAsyncKeyState(VkLControl) & 0x8000) != 0) || ((GetAsyncKeyState(VkRControl) & 0x8000) != 0) || ((GetAsyncKeyState(VkControl) & 0x8000) != 0);
+        return (GetAsyncKeyState(target) & 0x8000) != 0;
+    }
+
     private void OnRenderTick()
     {
         if (!_config.Enabled) return;
 
         var now = Environment.TickCount64;
+        PollKeyAndMouseStates(now);
+
         if (now - _lastCpsCheck >= 95)
         {
             _lastCpsCheck = now;
             var cutoff = now - 1000;
-            lock (_inputGate)
+            while (_lmbClicks.Count > 0 && _lmbClicks.Peek() < cutoff) _lmbClicks.Dequeue();
+            while (_rmbClicks.Count > 0 && _rmbClicks.Peek() < cutoff) _rmbClicks.Dequeue();
+            if (_lmbClicks.Count != _lastLmbCps || _rmbClicks.Count != _lastRmbCps)
             {
-                while (_lmbClicks.Count > 0 && _lmbClicks.Peek() < cutoff) _lmbClicks.Dequeue();
-                while (_rmbClicks.Count > 0 && _rmbClicks.Peek() < cutoff) _rmbClicks.Dequeue();
-                if (_lmbClicks.Count != _lastLmbCps || _rmbClicks.Count != _lastRmbCps)
-                {
-                    _lastLmbCps = _lmbClicks.Count;
-                    _lastRmbCps = _rmbClicks.Count;
-                    _keysDirty = true;
-                }
+                _lastLmbCps = _lmbClicks.Count;
+                _lastRmbCps = _rmbClicks.Count;
+                _keysDirty = true;
             }
         }
 
@@ -686,14 +708,15 @@ public sealed class OverlayForm : Form
         int[] downSnapshot;
         lock (_inputGate) { downSnapshot = _downKeys.ToArray(); }
 
+        float pad = 4f;
         float keySz = 42f * scale;
         float gap = 5f * scale;
         float spaceH = 22f * scale;
         float mouseH = 38f * scale;
         float totalW = keySz * 3 + gap * 2;
         float totalH = keySz * 2 + gap + spaceH + gap + mouseH;
-        int w = (int)Math.Ceiling(totalW) + 2;
-        int h = (int)Math.Ceiling(totalH) + 2;
+        int w = (int)Math.Ceiling(totalW + pad * 2);
+        int h = (int)Math.Ceiling(totalH + pad * 2);
 
         _keysWin.Render(_config.KeyX, _config.KeyY, w, h, g =>
         {
@@ -706,10 +729,10 @@ public sealed class OverlayForm : Form
             bool dDown = Array.IndexOf(downSnapshot, 0x44) >= 0;
             bool spDown = Array.IndexOf(downSnapshot, 0x20) >= 0;
 
-            float x0 = 1f;
+            float x0 = pad;
             float x1 = x0 + keySz + gap;
             float x2 = x1 + keySz + gap;
-            float y0 = 1f;
+            float y0 = pad;
             float y1 = y0 + keySz + gap;
             float ySpace = y1 + keySz + gap;
             float yMouse = ySpace + spaceH + gap;
@@ -820,79 +843,9 @@ public sealed class OverlayForm : Form
         return path;
     }
 
-    private void InstallHooks()
-    {
-        if (_kbHook != IntPtr.Zero) return;
-        _kbProc = KeyboardHookCallback;
-        _mouseProc = MouseHookCallback;
-        using var curProc = Process.GetCurrentProcess();
-        using var curModule = curProc.MainModule;
-        var mod = GetModuleHandle(curModule?.ModuleName);
-        _kbHook = SetWindowsHookEx(WhKeyboardLl, _kbProc, mod, 0);
-        _mouseHook = SetWindowsHookEx(WhMouseLl, _mouseProc, mod, 0);
-    }
+    private void InstallHooks() { }
 
-    private void RemoveHooks()
-    {
-        if (_kbHook != IntPtr.Zero) { UnhookWindowsHookEx(_kbHook); _kbHook = IntPtr.Zero; }
-        if (_mouseHook != IntPtr.Zero) { UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
-    }
-
-    private bool MatchesEditKey(int vk)
-    {
-        var target = _config.EditVkCode <= 0 ? VkRShift : _config.EditVkCode;
-        if (vk == target) return true;
-        if (target == VkShift && (vk == VkLShift || vk == VkRShift)) return true;
-        if (target == VkControl && (vk == VkLControl || vk == VkRControl)) return true;
-        return false;
-    }
-
-    private IntPtr KeyboardHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
-    {
-        if (nCode >= 0)
-        {
-            var info = Marshal.PtrToStructure<KbdLlHookStruct>(lParam);
-            var msg = (int)wParam;
-            var isDown = msg == WmKeyDown || msg == WmSysKeyDown;
-            var isUp = msg == WmKeyUp || msg == WmSysKeyUp;
-            var vk = (int)info.vkCode;
-
-            if (MatchesEditKey(vk))
-            {
-                if (isDown && !_editKeyLatch)
-                {
-                    _editKeyLatch = true;
-                    if (IsHandleCreated && !IsDisposed) BeginInvoke(() => SetEditMode(!_editMode));
-                }
-                else if (isUp) _editKeyLatch = false;
-            }
-
-            if (isDown || isUp)
-            {
-                lock (_inputGate)
-                {
-                    if (isDown ? _downKeys.Add(vk) : _downKeys.Remove(vk)) _keysDirty = true;
-                }
-            }
-        }
-        return CallNextHookEx(_kbHook, nCode, wParam, lParam);
-    }
-
-    private IntPtr MouseHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
-    {
-        if (nCode >= 0)
-        {
-            var msg = (int)wParam;
-            var now = Environment.TickCount64;
-            var changed = false;
-            if (msg == WmLButtonDown) { changed = !_lmbDown; _lmbDown = true; lock (_inputGate) { _lmbClicks.Enqueue(now); } }
-            else if (msg == WmLButtonUp) { changed = _lmbDown; _lmbDown = false; }
-            else if (msg == WmRButtonDown) { changed = !_rmbDown; _rmbDown = true; lock (_inputGate) { _rmbClicks.Enqueue(now); } }
-            else if (msg == WmRButtonUp) { changed = _rmbDown; _rmbDown = false; }
-            if (changed) _keysDirty = true;
-        }
-        return CallNextHookEx(_mouseHook, nCode, wParam, lParam);
-    }
+    private void RemoveHooks() { }
 
     private async Task RefreshTelemetryAsync()
     {

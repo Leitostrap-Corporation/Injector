@@ -22,7 +22,7 @@ public sealed class DiscordRpcService : IDisposable
     private string _lastDetails = "Active in Home";
     private string _lastState = "FFlags Imported: 0";
     private string _lastImage = LeitostrapLogoUrl;
-    private string _lastImageText = "Leitostrap V8.0.0";
+    private string _lastImageText = "Leitostrap V8.0.1";
     private string _lastSmallImage = "";
     private string _lastSmallText = "";
     private bool _showTimestamp = true;
@@ -59,7 +59,7 @@ public sealed class DiscordRpcService : IDisposable
             _lastDetails = string.IsNullOrWhiteSpace(details) ? "Leitostrap" : details;
             _lastState = state ?? "";
             _lastImage = largeImageUrl ?? "";
-            _lastImageText = string.IsNullOrWhiteSpace(largeText) ? "Leitostrap V8.0.0" : largeText;
+            _lastImageText = string.IsNullOrWhiteSpace(largeText) ? "Leitostrap V8.0.1" : largeText;
             _lastSmallImage = smallImageUrl ?? "";
             _lastSmallText = smallText ?? "";
             _hasActivity = true;

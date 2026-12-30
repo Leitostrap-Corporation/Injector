@@ -10,8 +10,8 @@ public sealed record UpdateCheckResult(bool Available, string Version, string? P
 
 public sealed class UpdateService
 {
-    private const string VersionManifestUrl = "https://raw.githubusercontent.com/Leitostrap-Corporation/Injector/main/version.json";
-    private const string GithubLatestReleaseUrl = "https://api.github.com/repos/Leitostrap-Corporation/Injector/releases/latest";
+    private const string VersionManifestUrl = "https://raw.githubusercontent.com/Leitostrap-Corporation/Leitostrap/main/version.json";
+    private const string GithubLatestReleaseUrl = "https://api.github.com/repos/Leitostrap-Corporation/Leitostrap/releases/latest";
     private const string SupabaseConfigUrl = "https://YOUR_PROJECT_ID.supabase.co/rest/v1/leitostrap_config?select=min_version,latest_version,download_url,force_update&limit=1";
     private const string SupabaseKey = "sb_publishable_YOUR_PUBLISHABLE_KEY";
 

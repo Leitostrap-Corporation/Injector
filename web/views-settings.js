@@ -345,7 +345,7 @@ window.mountSettingsView = function (root) {
         ${rowSwitch("setting_macosButtons", "macOS Button Layout", "Place window caption controls on the left side", window.ICONS.window, "#ff9f0a")}
         ${rowSwitch("setting_titlebarLogo", "Title Bar Logo", "Show Leitostrap icon in the title bar", window.ICONS.photo, "#30d158")}
         ${rowSwitch("setting_titlebarText", "Show 'Leitostrap' Text", "Display the Leitostrap wordmark in the title bar", window.ICONS.doc, "#5ac8fa")}
-        ${rowSwitch("setting_titlebarVersion", "App Version in Title Bar", "Display V8.0.0 badge next to the title", window.ICONS.info, "#bf5af2")}
+        ${rowSwitch("setting_titlebarVersion", "App Version in Title Bar", "Display V8.0.1 badge next to the title", window.ICONS.info, "#bf5af2")}
         ${rowRange("setting_windowCornerRadius", "Window Corner Radius", "Roundness of the application window", window.ICONS.window, "#5ac8fa", 0, 24, 1, "px")}
       `)}
       ${section("Background", `

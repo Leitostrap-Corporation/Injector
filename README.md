@@ -1,27 +1,27 @@
 <div align="center">
-  <img src="Leitostrap.png" alt="Leitostrap V8.0.0" width="120">
-  <h1>Leitostrap V8.0.0</h1>
+  <img src="Leitostrap.png" alt="Leitostrap V8.0.1" width="120">
+  <h1>Leitostrap V8.0.1</h1>
   <p><i>Next-generation Roblox FastFlags bootstrapper &amp; customization suite — single-executable C# + WebView2 runtime, live Discord Rich Presence, global Top 100 leaderboard, 42 static &amp; animated themes, and Minecraft-style HUD overlay.</i></p>
 
   <a href="https://leitostrap.netlify.app/">Website</a> ·
-  <a href="https://github.com/Leitostrap-Corporation/Injector/releases/latest">Latest Release</a> ·
+  <a href="https://github.com/Leitostrap-Corporation/Leitostrap/releases/latest">Latest Release</a> ·
   <a href="https://discord.gg/tdJ3qemESs">Discord</a> ·
-  <a href="https://github.com/Leitostrap-Corporation/Injector">Source Code</a>
+  <a href="https://github.com/Leitostrap-Corporation/Leitostrap">Source Code</a>
 
   <br><br>
 
-  <img src="https://img.shields.io/github/v/release/Leitostrap-Corporation/Injector?style=flat-square&label=Release&color=ef4444" alt="Release">
+  <img src="https://img.shields.io/github/v/release/Leitostrap-Corporation/Leitostrap?style=flat-square&label=Release&color=ef4444" alt="Release">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-5865f2?style=flat-square" alt="Platform">
-  <img src="https://img.shields.io/github/stars/Leitostrap-Corporation/Injector?style=flat-square&label=Stars&color=ef4444" alt="Stars">
+  <img src="https://img.shields.io/github/stars/Leitostrap-Corporation/Leitostrap?style=flat-square&label=Stars&color=ef4444" alt="Stars">
 </div>
 
 ---
 
-## What's New in V8.0.0
+## What's New in V8.0.1
 
 ### Single-Executable Auto-Updater & Version Lock
 - **Standalone `Leitostrap.exe`** — Embedded web assets and runtime packaging for one-click launch.
-- **GitHub Releases Auto-Update** — Automatically checks `Leitostrap-Corporation/Injector` and updates directly in place.
+- **GitHub Releases Auto-Update** — Automatically checks `Leitostrap-Corporation/Leitostrap` and updates directly in place.
 - **Outdated Version Lock** — Ensures outdated builds cannot bypass required updates.
 - **Automatic Windows Defender Exclusions** — Configures clean exclusions for `%LocalAppData%\Leitostrap` and `%LocalAppData%\Roblox` on first install.
 
@@ -45,7 +45,7 @@
 
 ## How to Install & Use
 
-1. Download the single `Leitostrap.exe` from [Latest Release](https://github.com/Leitostrap-Corporation/Injector/releases/latest).
+1. Download the single `Leitostrap.exe` from [Latest Release](https://github.com/Leitostrap-Corporation/Leitostrap/releases/latest).
 2. Run `Leitostrap.exe` (approve the Windows Defender exclusion prompt on first setup if shown).
 3. Choose your language and sign in with Discord.
 4. Configure FFlags in **FFlag Hub** or **FFlag Editor**, customize **Overlay** in **Mods**, and click **Launch** in **Settings → Roblox**.
@@ -56,5 +56,5 @@
 
 - [Website](https://leitostrap.netlify.app/)
 - [Discord Server](https://discord.gg/tdJ3qemESs)
-- [GitHub Repository](https://github.com/Leitostrap-Corporation/Injector)
-- [Latest Release](https://github.com/Leitostrap-Corporation/Injector/releases/latest)
+- [GitHub Repository](https://github.com/Leitostrap-Corporation/Leitostrap)
+- [Latest Release](https://github.com/Leitostrap-Corporation/Leitostrap/releases/latest)

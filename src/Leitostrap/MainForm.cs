@@ -21,8 +21,8 @@ public sealed class MainForm : Form
     private const string DiscordClientSecret = "YOUR_DISCORD_CLIENT_SECRET";
     private const int DiscordCallbackPort = 48155;
     private const string DiscordRedirectUri = "http://127.0.0.1:48155/callback";
-    private const string OffsetsHppUrl = "https://offsets-leitos.netlify.app/Latest%20Offsets-FFlags%20(Overview)/FFlags.hpp";
-    private const string OffsetsArchiveBaseUrl = "https://offsets-leitos.netlify.app/Version%20Offsets-FFlags%20(Archive)/";
+    private const string OffsetsHppUrl = "https://leitos-offsets.github.io/Latest%20Offsets-FFlags%20(Overview)/FFlags.hpp";
+    private const string OffsetsArchiveBaseUrl = "https://leitos-offsets.github.io/Version%20Offsets-FFlags%20(Archive)/";
     private const string SupabaseUrl = "https://YOUR_PROJECT_ID.supabase.co";
     private const string SupabaseKey = "sb_publishable_YOUR_PUBLISHABLE_KEY";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -32,6 +32,7 @@ public sealed class MainForm : Form
     private readonly WebView2 webView;
     private readonly DiscordRpcService discordRpc = new();
     private readonly MemoryFFlagsService memoryService = new();
+    private readonly RobloxModsService modsService;
     private readonly LagSwitchService lagSwitch = new();
     private readonly OverlayForm overlayForm = new();
     private readonly NotifyIcon trayIcon;
@@ -82,6 +83,7 @@ public sealed class MainForm : Form
     public MainForm(StaticServer server)
     {
         this.server = server;
+        modsService = new RobloxModsService(memoryService);
         overlayForm.SetPort(server.Port);
         overlayForm.SetMemoryService(memoryService);
         lagSwitch.StateChanged += active => PostWebJson(new { type = "lagSwitchState", active });
@@ -128,7 +130,7 @@ public sealed class MainForm : Form
         trayIcon = new NotifyIcon
         {
             Icon = AppIconHelper.GetAppIcon() ?? SystemIcons.Application,
-            Text = "Leitostrap V8.0.0",
+            Text = "Leitostrap V8.0.1",
             Visible = true
         };
         trayIcon.MouseClick += (_, me) =>
@@ -166,6 +168,7 @@ public sealed class MainForm : Form
             try { trayMenu.Dispose(); } catch { }
             try { trackerTimer?.Stop(); trackerTimer?.Dispose(); } catch { }
             try { lagSwitch.Dispose(); } catch { }
+            try { modsService.Dispose(); } catch { }
             try { memoryService.Dispose(); } catch { }
             try { discordRpc.Dispose(); } catch { }
             try { overlayForm.Dispose(); } catch { }
@@ -383,6 +386,30 @@ public sealed class MainForm : Form
                     {
                         var freeze = root.TryGetProperty("freeze", out var frEl) && frEl.ValueKind == JsonValueKind.True;
                         lagSwitch.TriggerManual(freeze);
+                    }
+                    break;
+                case "modsConfig":
+                    {
+                        var st = new RobloxModState
+                        {
+                            Korblox = root.TryGetProperty("korblox", out var kbEl) && kbEl.ValueKind == JsonValueKind.True,
+                            Headless = root.TryGetProperty("headless", out var hlEl) && hlEl.ValueKind == JsonValueKind.True
+                        };
+                        var applyNow = !root.TryGetProperty("applyNow", out var anEl) || anEl.ValueKind != JsonValueKind.False;
+                        _ = Task.Run(() =>
+                        {
+                            var ok = false;
+                            try
+                            {
+                                modsService.UpdateState(st, applyNow && IsRobloxRunning());
+                                ok = IsRobloxRunning();
+                            }
+                            catch { }
+                            if (applyNow && ok)
+                            {
+                                PostWebJson(new { type = "modsApplied", ok = true });
+                            }
+                        });
                     }
                     break;
                 case "applyFFlagsFlow":
@@ -768,6 +795,43 @@ public sealed class MainForm : Form
             }
         }
 
+        var engineUrl = isArchive
+            ? $"{OffsetsArchiveBaseUrl}{Uri.EscapeDataString(targetVersion)}/Offsets.hpp"
+            : OffsetsHppUrl.Replace("FFlags.hpp", "Offsets.hpp", StringComparison.OrdinalIgnoreCase);
+        var engineText = await TryFetchUrlTextAsync(engineUrl);
+        if (string.IsNullOrEmpty(engineText) && isArchive)
+        {
+            engineText = await TryFetchUrlTextAsync(OffsetsHppUrl.Replace("FFlags.hpp", "Offsets.hpp", StringComparison.OrdinalIgnoreCase));
+        }
+        var engineItems = new List<object>();
+        if (!string.IsNullOrEmpty(engineText))
+        {
+            var nsStack = new List<string>();
+            foreach (var rawLine in engineText.Split('\n'))
+            {
+                var line = rawLine.Trim();
+                var nsMatch = System.Text.RegularExpressions.Regex.Match(line, @"namespace\s+([A-Za-z0-9_]+)");
+                if (nsMatch.Success)
+                {
+                    var nsName = nsMatch.Groups[1].Value;
+                    if (!string.Equals(nsName, "Offsets", StringComparison.OrdinalIgnoreCase)) nsStack.Add(nsName);
+                    continue;
+                }
+                if (line.StartsWith("}", StringComparison.Ordinal) && nsStack.Count > 0)
+                {
+                    nsStack.RemoveAt(nsStack.Count - 1);
+                    continue;
+                }
+                var offMatch = System.Text.RegularExpressions.Regex.Match(line, @"uintptr_t\s+([A-Za-z0-9_]+)\s*=\s*(0x[0-9a-fA-F]+)\s*;");
+                if (offMatch.Success)
+                {
+                    var fullName = nsStack.Count > 0 ? $"{string.Join("::", nsStack)}::{offMatch.Groups[1].Value}" : offMatch.Groups[1].Value;
+                    engineItems.Add(new { name = fullName, offset = offMatch.Groups[2].Value });
+                }
+            }
+        }
+        var engineCount = engineItems.Count;
+
         if (IsDisposed || Disposing) return;
         try
         {
@@ -780,6 +844,8 @@ public sealed class MainForm : Form
                 {
                     type = "offsetsFFlags",
                     count = totalOffsets,
+                    engineCount,
+                    engineItems,
                     clientVersion,
                     latestVersion,
                     isArchive,
@@ -1788,6 +1854,7 @@ public sealed class MainForm : Form
         {
             await Task.Delay(2500);
             if (IsDisposed || Disposing || !IsRobloxRunning()) return;
+            _ = Task.Run(() => modsService.ApplyAll());
             if (!settingAutoApply) return;
 
             if (!string.IsNullOrWhiteSpace(pendingFflagsJson))
@@ -2407,7 +2474,7 @@ public sealed class MainForm : Form
                     ? rpcPlayingFFlagsTemplate.Replace("{count}", activeFFlagsCount.ToString()).Replace("{version}", verText)
                     : verText;
                 var img = string.IsNullOrWhiteSpace(currentPlayingGameThumb) ? DiscordRpcService.RobloxLogoUrl : currentPlayingGameThumb;
-                discordRpc.UpdateActivity(details, state, img, currentPlayingGameName, DiscordRpcService.LeitostrapLogoUrl, "Leitostrap V8.0.0");
+                discordRpc.UpdateActivity(details, state, img, currentPlayingGameName, DiscordRpcService.LeitostrapLogoUrl, "Leitostrap V8.0.1");
             }
             else
             {
@@ -2415,7 +2482,7 @@ public sealed class MainForm : Form
                 var state = rpcShowFFlags
                     ? rpcPlayingFFlagsTemplate.Replace("{count}", activeFFlagsCount.ToString()).Replace("{version}", verText)
                     : verText;
-                discordRpc.UpdateActivity(details, state, DiscordRpcService.RobloxLogoUrl, "Roblox", DiscordRpcService.LeitostrapLogoUrl, "Leitostrap V8.0.0");
+                discordRpc.UpdateActivity(details, state, DiscordRpcService.RobloxLogoUrl, "Roblox", DiscordRpcService.LeitostrapLogoUrl, "Leitostrap V8.0.1");
             }
         }
         else
@@ -2423,7 +2490,7 @@ public sealed class MainForm : Form
             var details = rpcDetailsTemplate.Replace("{section}", activeSectionName);
             var state = rpcShowFFlags
                 ? rpcFFlagsTemplate.Replace("{count}", activeFFlagsCount.ToString())
-                : "Leitostrap V8.0.0";
+                : "Leitostrap V8.0.1";
             discordRpc.UpdateActivity(details, state, null, null, null, null);
         }
     }

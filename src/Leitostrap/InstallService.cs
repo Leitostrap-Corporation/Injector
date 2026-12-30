@@ -27,46 +27,29 @@ public sealed class InstallService
             throw new InvalidOperationException("Installation files are missing.");
         }
 
-        var runtimeFiles = new List<string>();
-        var runtimeDirectories = new List<string>();
-        if (!sameRoot)
-        {
-            foreach (var file in Directory.GetFiles(baseDirectory, "*", SearchOption.TopDirectoryOnly))
-            {
-                if (file.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)) continue;
-                runtimeFiles.Add(file);
-            }
-
-            foreach (var directory in Directory.GetDirectories(baseDirectory, "*", SearchOption.TopDirectoryOnly))
-            {
-                var name = Path.GetFileName(directory);
-                if (string.Equals(name, "web", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "WebView2", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                runtimeDirectories.Add(directory);
-                foreach (var nested in Directory.GetDirectories(directory, "*", SearchOption.AllDirectories))
-                {
-                    runtimeDirectories.Add(nested);
-                }
-
-                foreach (var file in Directory.GetFiles(directory, "*", SearchOption.AllDirectories))
-                {
-                    if (file.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)) continue;
-                    runtimeFiles.Add(file);
-                }
-            }
-        }
-
         var processExe = Environment.ProcessPath;
         if (!string.IsNullOrEmpty(processExe) && File.Exists(processExe))
         {
             var destExe = Path.Combine(AppPaths.InstallRoot, "Leitostrap.exe");
             if (!PathsEqual(processExe, destExe))
             {
-                progress.Report(new BootstrapProgress("Installing...", "Copying application binary...", 25));
-                try { File.Copy(processExe, destExe, true); } catch { }
+                progress.Report(new BootstrapProgress("Installing...", "Copying application binary...", 35));
+                File.Copy(processExe, destExe, true);
+            }
+        }
+
+        var runtimeFiles = new List<string>();
+        var runtimeDirectories = new List<string>();
+        var baseWeb = Path.Combine(baseDirectory, "web");
+        if (!sameRoot && Directory.Exists(baseWeb) && File.Exists(Path.Combine(baseWeb, "index.html")))
+        {
+            foreach (var dir in Directory.GetDirectories(baseWeb, "*", SearchOption.AllDirectories))
+            {
+                runtimeDirectories.Add(dir);
+            }
+            foreach (var file in Directory.GetFiles(baseWeb, "*", SearchOption.AllDirectories))
+            {
+                runtimeFiles.Add(file);
             }
         }
 
@@ -100,8 +83,8 @@ public sealed class InstallService
             }
 
             completedFiles++;
-            var percent = totalFiles > 0 ? 30 + (int)(45.0 * completedFiles / totalFiles) : 65;
-            progress.Report(new BootstrapProgress("Installing...", "Copying files...", Math.Clamp(percent, 30, 75)));
+            var percent = totalFiles > 0 ? 40 + (int)(35.0 * completedFiles / totalFiles) : 75;
+            progress.Report(new BootstrapProgress("Installing...", "Copying files...", Math.Clamp(percent, 40, 75)));
         }
 
         progress.Report(new BootstrapProgress("Installing...", "Configuring antivirus exclusions...", 82));

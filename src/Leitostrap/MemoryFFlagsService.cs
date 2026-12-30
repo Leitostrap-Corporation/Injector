@@ -33,14 +33,14 @@ internal sealed class MemoryFFlagsService : IDisposable
     private const int StringSizeOffset = 0x10;
     private const int StringAllocOffset = 0x18;
 
-    private const string LatestBaseUrl = "https://offsets-leitos.netlify.app/Latest%20Offsets-FFlags%20(Overview)/";
-    private const string ArchiveBaseUrl = "https://offsets-leitos.netlify.app/Version%20Offsets-FFlags%20(Archive)/";
+    private const string LatestBaseUrl = "https://leitos-offsets.github.io/Latest%20Offsets-FFlags%20(Overview)/";
+    private const string ArchiveBaseUrl = "https://leitos-offsets.github.io/Version%20Offsets-FFlags%20(Archive)/";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     private static readonly string[] FlagPrefixes =
     {
-        "DFFlag", "SFFlag", "FFlag", "DFInt", "DFString", "DFLog", "FInt", "FString", "FLog"
+        "DFFlag", "SFFlag", "FFlag", "DFInt", "SFInt", "DFString", "SFString", "DFLog", "SFLog", "FInt", "FString", "FLog"
     };
 
     private static readonly uint[] FallbackFlagListRvas =
@@ -415,6 +415,10 @@ internal sealed class MemoryFFlagsService : IDisposable
         int failed = 0;
         int viaOffset = 0;
         int viaHash = 0;
+        int noOffset = 0;
+        int writeFail = 0;
+        var sampleMissing = new List<string>();
+        var sampleWriteFail = new List<string>();
         var outtop = new List<(string Name, string Value)>();
 
         lock (_sync)
@@ -426,7 +430,7 @@ internal sealed class MemoryFFlagsService : IDisposable
 
             foreach (var (name, rawVal) in flags)
             {
-                var ok = WriteSingleFlagLocked(name, rawVal, out var method);
+                var ok = WriteSingleFlagLocked(name, rawVal, out var method, out var failReason);
                 if (ok)
                 {
                     applied++;
@@ -437,6 +441,16 @@ internal sealed class MemoryFFlagsService : IDisposable
                 else
                 {
                     failed++;
+                    if (failReason == 1)
+                    {
+                        noOffset++;
+                        if (sampleMissing.Count < 5) sampleMissing.Add(name);
+                    }
+                    else
+                    {
+                        writeFail++;
+                        if (sampleWriteFail.Count < 5) sampleWriteFail.Add($"{name}({_lastError})");
+                    }
                 }
             }
         }
@@ -444,7 +458,9 @@ internal sealed class MemoryFFlagsService : IDisposable
         if (applied > 0) Interlocked.Add(ref _totalApplied, applied);
         if (!quiet || applied > 0)
         {
-            Log("INFO", $"Apply complete: applied={applied}/{flags.Count} (rva={viaOffset}, hashmap={viaHash}, failed={failed})");
+            Log("INFO", $"Apply complete: applied={applied}/{flags.Count} (rva={viaOffset}, hashmap={viaHash}, noOffset={noOffset}, writeFail={writeFail})");
+            if (sampleMissing.Count > 0 && !quiet) Log("WARN", "Sample missing offsets: " + string.Join(", ", sampleMissing));
+            if (sampleWriteFail.Count > 0 && !quiet) Log("WARN", "Sample write failures: " + string.Join(", ", sampleWriteFail));
             WriteOuttopFile(applied, flags.Count, outtop);
         }
         return (applied, failed);
@@ -620,9 +636,10 @@ internal sealed class MemoryFFlagsService : IDisposable
         }
     }
 
-    private bool WriteSingleFlagLocked(string key, string rawVal, out int method)
+    private bool WriteSingleFlagLocked(string key, string rawVal, out int method, out int failReason)
     {
         method = 0;
+        failReason = 1;
         var clean = StripPrefix(key);
         var lower = rawVal.Trim().ToLowerInvariant();
         var isBoolPrefix = key.StartsWith("FFlag", StringComparison.OrdinalIgnoreCase) ||
@@ -630,15 +647,19 @@ internal sealed class MemoryFFlagsService : IDisposable
                            key.StartsWith("SFFlag", StringComparison.OrdinalIgnoreCase);
         var isIntPrefix = key.StartsWith("FInt", StringComparison.OrdinalIgnoreCase) ||
                           key.StartsWith("DFInt", StringComparison.OrdinalIgnoreCase) ||
+                          key.StartsWith("SFInt", StringComparison.OrdinalIgnoreCase) ||
                           key.StartsWith("FLog", StringComparison.OrdinalIgnoreCase) ||
-                          key.StartsWith("DFLog", StringComparison.OrdinalIgnoreCase);
+                          key.StartsWith("DFLog", StringComparison.OrdinalIgnoreCase) ||
+                          key.StartsWith("SFLog", StringComparison.OrdinalIgnoreCase);
         var isStringPrefix = key.StartsWith("FString", StringComparison.OrdinalIgnoreCase) ||
-                             key.StartsWith("DFString", StringComparison.OrdinalIgnoreCase);
+                             key.StartsWith("DFString", StringComparison.OrdinalIgnoreCase) ||
+                             key.StartsWith("SFString", StringComparison.OrdinalIgnoreCase);
 
         if (_flagOffsets.TryGetValue(clean, out var rva) || _flagOffsets.TryGetValue(key, out rva))
         {
             if (rva != 0 && _moduleBase != 0 && !isStringPrefix)
             {
+                failReason = 2;
                 ulong addr = _moduleBase + rva;
                 if (isBoolPrefix || lower is "true" or "false")
                 {
@@ -647,6 +668,7 @@ internal sealed class MemoryFFlagsService : IDisposable
                     if (WriteProtectedMemoryLocked(addr, b))
                     {
                         method = 1;
+                        failReason = 0;
                         return true;
                     }
                 }
@@ -657,6 +679,7 @@ internal sealed class MemoryFFlagsService : IDisposable
                     if (WriteProtectedMemoryLocked(addr, buf))
                     {
                         method = 1;
+                        failReason = 0;
                         return true;
                     }
                 }
@@ -667,6 +690,7 @@ internal sealed class MemoryFFlagsService : IDisposable
                     if (WriteProtectedMemoryLocked(addr, buf))
                     {
                         method = 1;
+                        failReason = 0;
                         return true;
                     }
                 }
@@ -911,6 +935,33 @@ internal sealed class MemoryFFlagsService : IDisposable
         return 0;
     }
 
+    private ulong FindChildByClassLocked(ulong parent, string targetClass)
+    {
+        ulong csOff = GetEngineOff("Instance.ChildrenStart", 0x70UL);
+        ulong ceOff = GetEngineOff("Instance.ChildrenEnd", 0x8UL);
+        if (!ReadUInt64Locked(parent + csOff, out var s) || s == 0) return 0;
+        if (!ReadUInt64Locked(s, out var beg) || !ReadUInt64Locked(s + ceOff, out var end) || beg == 0 || end < beg) return 0;
+        if (end > beg + 512UL * 0x10UL) end = beg + 512UL * 0x10UL;
+        for (ulong c = beg; c <= end; c += 0x10UL)
+        {
+            if (!ReadUInt64Locked(c, out var ch) || ch == 0) continue;
+            var cls = ReadInstanceClassLocked(ch);
+            if (string.Equals(cls, targetClass, StringComparison.Ordinal)) return ch;
+        }
+        return 0;
+    }
+
+    private string? ReadInstanceClassLocked(ulong inst)
+    {
+        ulong cdOff = GetEngineOff("Instance.ClassDescriptor", 0x18UL);
+        ulong cnOff = GetEngineOff("Instance.ClassName", 0x8UL);
+        if (!ReadUInt64Locked(inst + cdOff, out var cd) || !IsValidPtr(cd)) return null;
+        if (!ReadUInt64Locked(cd + cnOff, out var cnPtr) || !IsValidPtr(cnPtr)) return null;
+        var s = ReadRobloxStringLocked(cnPtr);
+        if (!string.IsNullOrEmpty(s)) return s;
+        return ReadRobloxStringLocked(cd + cnOff);
+    }
+
     private string? ReadInstanceNameLocked(ulong inst)
     {
         ulong ncOff = GetEngineOff("Instance.NameContainer", 0x68UL);
@@ -987,26 +1038,34 @@ internal sealed class MemoryFFlagsService : IDisposable
 
     private bool WriteProtectedMemoryLocked(ulong addr, ReadOnlySpan<byte> data)
     {
-        if (_processHandle == IntPtr.Zero || !IsValidPtr(addr) || data.Length == 0) return false;
+        if (_processHandle == IntPtr.Zero || !IsValidPtr(addr) || data.Length == 0)
+        {
+            _lastError = "invalid handle/ptr";
+            return false;
+        }
         unsafe
         {
             fixed (byte* ptr = data)
             {
-                if (NtWriteVirtualMemory(_processHandle, (IntPtr)addr, (IntPtr)ptr, (nuint)data.Length, out var written) == 0 &&
-                    (int)written == data.Length)
-                {
-                    return true;
-                }
+                int nt1 = NtWriteVirtualMemory(_processHandle, (IntPtr)addr, (IntPtr)ptr, (nuint)data.Length, out var written);
+                if (nt1 == 0 && (int)written == data.Length) return true;
 
                 if (VirtualProtectEx(_processHandle, (IntPtr)addr, (nuint)data.Length, PageExecuteReadWrite, out var oldProt))
                 {
                     int status = NtWriteVirtualMemory(_processHandle, (IntPtr)addr, (IntPtr)ptr, (nuint)data.Length, out written);
                     VirtualProtectEx(_processHandle, (IntPtr)addr, (nuint)data.Length, oldProt, out _);
                     if (status == 0 && (int)written == data.Length) return true;
+                    nt1 = status;
                 }
 
-                return WriteProcessMemory(_processHandle, (IntPtr)addr, (IntPtr)ptr, (nuint)data.Length, out written) &&
-                       (int)written == data.Length;
+                if (WriteProcessMemory(_processHandle, (IntPtr)addr, (IntPtr)ptr, (nuint)data.Length, out written) &&
+                    (int)written == data.Length)
+                {
+                    return true;
+                }
+
+                _lastError = $"nt=0x{nt1:X8},w32={Marshal.GetLastWin32Error()}";
+                return false;
             }
         }
     }
@@ -1245,6 +1304,116 @@ internal sealed class MemoryFFlagsService : IDisposable
         public uint SizeOfImage;
         public IntPtr EntryPoint;
     }
+
+    private bool WriteRobloxStringAllocLocked(ulong addr, string text)
+    {
+        if (!IsValidPtr(addr)) return false;
+        var utf8 = Encoding.UTF8.GetBytes(text ?? "");
+        if (utf8.Length > 0x10000) return false;
+
+        if (utf8.Length <= 15)
+        {
+            var obj = new byte[32];
+            Buffer.BlockCopy(utf8, 0, obj, 0, utf8.Length);
+            BitConverter.GetBytes(utf8.Length).CopyTo(obj, 16);
+            BitConverter.GetBytes(15).CopyTo(obj, 24);
+            return WriteProtectedMemoryLocked(addr, obj);
+        }
+
+        var raw = new byte[32];
+        if (ReadMemoryLocked(addr, raw))
+        {
+            int curCap = BitConverter.ToInt32(raw, 24);
+            ulong curPtr = BitConverter.ToUInt64(raw, 0);
+            if (curCap >= utf8.Length && curCap <= 0x10000 && IsValidPtr(curPtr))
+            {
+                var bufPayload = new byte[utf8.Length + 1];
+                Buffer.BlockCopy(utf8, 0, bufPayload, 0, utf8.Length);
+                if (WriteProtectedMemoryLocked(curPtr, bufPayload))
+                {
+                    return WriteProtectedMemoryLocked(addr + StringSizeOffset, BitConverter.GetBytes((long)utf8.Length));
+                }
+            }
+        }
+
+        int allocCap = Math.Max(64, ((utf8.Length + 31) / 16) * 16);
+        IntPtr remote = VirtualAllocEx(_processHandle, IntPtr.Zero, (nuint)allocCap, 0x3000, 0x04);
+        if (remote == IntPtr.Zero) return false;
+
+        var payload = new byte[utf8.Length + 1];
+        Buffer.BlockCopy(utf8, 0, payload, 0, utf8.Length);
+        if (!WriteProtectedMemoryLocked((ulong)remote, payload)) return false;
+
+        var sso = new byte[32];
+        BitConverter.GetBytes((ulong)remote).CopyTo(sso, 0);
+        BitConverter.GetBytes((long)utf8.Length).CopyTo(sso, 16);
+        BitConverter.GetBytes((long)(allocCap - 1)).CopyTo(sso, 24);
+        return WriteProtectedMemoryLocked(addr, sso);
+    }
+
+    internal IReadOnlyDictionary<string, ulong> SnapshotEngineOffsets()
+    {
+        lock (_sync)
+        {
+            return new Dictionary<string, ulong>(_engineOffsets, StringComparer.Ordinal);
+        }
+    }
+
+    internal void EmitLog(string level, string msg) => Log(level, msg);
+
+    internal sealed class RobloxMemCtx
+    {
+        private readonly MemoryFFlagsService _svc;
+        internal RobloxMemCtx(MemoryFFlagsService svc) => _svc = svc;
+
+        public ulong ModuleBase => _svc._moduleBase;
+        public ulong Off(string key, ulong fallback) => _svc.GetEngineOff(key, fallback);
+        public ulong ResolveDataModel() => _svc.ResolveDataModelLocked();
+        public ulong FindChildByName(ulong parent, string name) => _svc.FindChildByNameLocked(parent, name);
+        public ulong FindChildByClass(ulong parent, string cls) => _svc.FindChildByClassLocked(parent, cls);
+        public bool ReadUInt64(ulong addr, out ulong v) => _svc.ReadUInt64Locked(addr, out v);
+        public bool ReadFloat(ulong addr, out float v) => _svc.ReadFloatLocked(addr, out v);
+        public bool WriteByte(ulong addr, byte v) => _svc.WriteProtectedMemoryLocked(addr, new[] { v });
+        public bool WriteFloat(ulong addr, float v) => _svc.WriteProtectedMemoryLocked(addr, BitConverter.GetBytes(v));
+        public bool WriteColor3(ulong addr, float r, float g, float b)
+        {
+            var buf = new byte[12];
+            BitConverter.GetBytes(r).CopyTo(buf, 0);
+            BitConverter.GetBytes(g).CopyTo(buf, 4);
+            BitConverter.GetBytes(b).CopyTo(buf, 8);
+            return _svc.WriteProtectedMemoryLocked(addr, buf);
+        }
+        public bool WriteVector3(ulong addr, float x, float y, float z) => WriteColor3(addr, x, y, z);
+        public bool WriteRobloxString(ulong addr, string s) => _svc.WriteRobloxStringAllocLocked(addr, s);
+    }
+
+    internal bool ExecuteWithContext(Func<RobloxMemCtx, bool> fn)
+    {
+        if (!Monitor.TryEnter(_sync, 250)) return false;
+        try
+        {
+            if (!IsAttachedLocked())
+            {
+                if (!Attach(0)) return false;
+            }
+            if (_engineOffsets.Count == 0)
+            {
+                SeedDefaultEngineOffsets();
+            }
+            return fn(new RobloxMemCtx(this));
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            Monitor.Exit(_sync);
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr VirtualAllocEx(IntPtr hProcess, IntPtr lpAddress, nuint dwSize, uint flAllocationType, uint flProtect);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);

@@ -108,6 +108,68 @@ window.mountHomeView = function (root, navigateToTab) {
     });
   }
 
+  function openEngineOffsetsDatabaseModal() {
+    const data = window.APP.offsetsData;
+    const items = data.engineItems || [];
+    let query = "";
+
+    function renderRowsHtml() {
+      const q = query.trim().toLowerCase();
+      const filtered = q
+        ? items.filter((x) => x.name.toLowerCase().includes(q) || x.offset.toLowerCase().includes(q))
+        : items;
+      const slice = filtered.slice(0, 180);
+      if (!slice.length) {
+        return `<div style="padding:26px;text-align:center;color:var(--fg3);font-size:12.5px;">No matching offsets found.</div>`;
+      }
+      return slice.map((x) => `
+        <div class="db-off-row" data-copy="${x.name} = ${x.offset}">
+          <span class="db-off-name">${x.name}</span>
+          <span class="db-off-hex">${x.offset}</span>
+        </div>`).join("");
+    }
+
+    window.APP.openModal({
+      title: "Engine Offsets Database",
+      subtitle: `${items.length.toLocaleString()} offsets · Client ${data.clientVersion || window.APP.robloxVersion}`,
+      bodyHtml: `
+        <div class="db-off-wrap">
+          <div class="sb-search-box" style="margin-bottom:10px;">
+            <span class="sb-search-ico">${window.ICONS.search}</span>
+            <input type="text" class="sb-search-input" id="dbEngSearch" placeholder="Search Lighting, Sky, DataModel offsets..." autocomplete="off">
+          </div>
+          <div class="db-off-list" id="dbEngList">${renderRowsHtml()}</div>
+        </div>`,
+      footerHtml: `<button type="button" class="btn btn-secondary" id="dbEngReload">${window.ICONS.arrowPath}<span>Reload</span></button><button type="button" class="btn btn-primary" id="dbEngClose">Close</button>`,
+      onMount(m) {
+        const shell = m.querySelector(".modal-shell");
+        if (shell) shell.classList.add("is-wide");
+        const inp = m.querySelector("#dbEngSearch");
+        const list = m.querySelector("#dbEngList");
+        window.APP.attachSmoothScroll(list);
+        const wireCopy = () => {
+          list.querySelectorAll(".db-off-row").forEach((r) => {
+            r.addEventListener("click", () => {
+              if (navigator.clipboard) navigator.clipboard.writeText(r.dataset.copy).catch(() => {});
+              window.APP.toast("Copied Offset", r.dataset.copy, "info");
+            });
+          });
+        };
+        wireCopy();
+        inp.addEventListener("input", () => {
+          query = inp.value;
+          list.innerHTML = renderRowsHtml();
+          wireCopy();
+        });
+        m.querySelector("#dbEngReload").addEventListener("click", () => {
+          window.APP.sendHost({ type: "getOffsetsFFlags" });
+          window.APP.toast("Offsets", "Reloading Offsets.hpp...", "info");
+        });
+        m.querySelector("#dbEngClose").addEventListener("click", window.APP.closeModal);
+      }
+    });
+  }
+
   function renderOverview() {
     const offsets = window.APP.offsetsData;
     const loadedCount = offsets.count > 0 ? offsets.count : window.APP.fflagCount;
@@ -135,6 +197,24 @@ window.mountHomeView = function (root, navigateToTab) {
                 </button>
               </div>
             </div>
+            <div class="kv-row">
+              <div class="kv-left">
+                <div class="item-icon" style="--icon-color:#30d158">${window.ICONS.adjustments}</div>
+                <div>
+                  <div class="kv-label" id="homeOffsetsCountLabel">Offsets Loaded: ${offsets.loading && !offsets.engineCount ? "Loading..." : (offsets.engineCount || 0).toLocaleString()}</div>
+                  <div class="kv-sub">${offsets.clientVersion ? `Engine Offsets · ${offsets.clientVersion}` : "Roblox Engine Offsets"}</div>
+                </div>
+              </div>
+              <div class="item-ctrl">
+                <button type="button" class="btn btn-secondary btn-icon-only" id="btnReloadEngineOffsets" title="Reload Offsets" aria-label="Reload Offsets">
+                  ${window.ICONS.arrowPath}
+                </button>
+                <button type="button" class="btn btn-primary" id="btnOpenEngineOffsetsDb">
+                  ${window.ICONS.database}
+                  <span>DataBase</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="custom-section">
@@ -145,7 +225,7 @@ window.mountHomeView = function (root, navigateToTab) {
                 <div class="kv-logo-box"><img src="assets/logo.png" alt="Leitostrap"></div>
                 <span class="kv-label">Leitostrap</span>
               </div>
-              <span class="kv-val">V8.0.0</span>
+              <span class="kv-val">V8.0.1</span>
             </div>
             <div class="kv-row">
               <div class="kv-left">
@@ -482,6 +562,15 @@ window.mountHomeView = function (root, navigateToTab) {
         });
       }
       if (dbBtn) dbBtn.addEventListener("click", openOffsetsDatabaseModal);
+      const reloadEngBtn = body.querySelector("#btnReloadEngineOffsets");
+      const dbEngBtn = body.querySelector("#btnOpenEngineOffsetsDb");
+      if (reloadEngBtn) {
+        reloadEngBtn.addEventListener("click", () => {
+          window.APP.sendHost({ type: "getOffsetsFFlags" });
+          window.APP.toast("Offsets", "Reloading Offsets.hpp...", "info");
+        });
+      }
+      if (dbEngBtn) dbEngBtn.addEventListener("click", openEngineOffsetsDatabaseModal);
     }
 
     if (activeSub === "account") {
@@ -683,6 +772,10 @@ window.mountHomeView = function (root, navigateToTab) {
     }
   }, 1000);
 
+  window.addEventListener("leito:offsets-updated", () => {
+    if (activeSub === "overview") renderBody(true);
+  });
+
   window.addEventListener("leito:language-changed", () => {
     renderBody(true);
   });
@@ -692,7 +785,11 @@ window.mountHomeView = function (root, navigateToTab) {
     openSubtab(id) {
       activeSub = id;
       sidebar.el.querySelectorAll(".sb-item").forEach((b) => b.classList.toggle("is-active", b.dataset.subtab === id));
-      window.addEventListener("leito:language-changed", () => {
+      window.addEventListener("leito:offsets-updated", () => {
+    if (activeSub === "overview") renderBody(true);
+  });
+
+  window.addEventListener("leito:language-changed", () => {
     renderBody(true);
   });
 

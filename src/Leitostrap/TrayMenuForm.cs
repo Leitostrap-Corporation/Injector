@@ -146,7 +146,7 @@ public sealed class TrayMenuForm : Form
         {
             g.DrawImage(_logo, new Rectangle(16, 14, 24, 24));
         }
-        g.DrawString("Leitostrap V8.0.0", fHead, white, 48, 13);
+        g.DrawString("Leitostrap V8.0.1", fHead, white, 48, 13);
         var subHeader = string.IsNullOrWhiteSpace(_snap.DiscordUser)
             ? $"FFlags: {_snap.FFlagsCount}"
             : $"{_snap.DiscordUser} · FFlags: {_snap.FFlagsCount}";

@@ -3,12 +3,23 @@ window.SOUNDS = (() => {
   let master = null;
   let lastPlay = 0;
   let activeVoices = 0;
+  let suspendTimer = 0;
+
+  function scheduleSuspend() {
+    if (suspendTimer) clearTimeout(suspendTimer);
+    suspendTimer = setTimeout(() => {
+      suspendTimer = 0;
+      if (ctx && ctx.state === "running" && activeVoices === 0) {
+        ctx.suspend().catch(() => {});
+      }
+    }, 500);
+  }
 
   function getBus() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      ctx = new AC();
+      ctx = new AC({ latencyHint: "playback" });
       master = ctx.createGain();
       master.gain.value = 0.85;
       master.connect(ctx.destination);
@@ -49,9 +60,11 @@ window.SOUNDS = (() => {
     osc.onended = () => {
       activeVoices = Math.max(0, activeVoices - 1);
       try { osc.disconnect(); amp.disconnect(); } catch {}
+      if (activeVoices === 0) scheduleSuspend();
     };
     osc.start(now);
     osc.stop(now + duration + 0.015);
+    scheduleSuspend();
   }
 
   function play(kind) {
